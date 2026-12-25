@@ -1,25 +1,25 @@
-import { BrowserRouter, Route, Routes } from 'react-router-dom'
-
-function HomePlaceholder() {
-  return (
-    <main className="min-h-screen flex items-center justify-center bg-slate-950 text-slate-100 p-6">
-      <div className="max-w-md w-full rounded-xl border border-slate-800 bg-slate-900 p-8 text-center shadow-sm">
-        <h1 className="text-2xl font-semibold tracking-tight">MoDb Portal</h1>
-        <p className="mt-3 text-sm text-slate-400">
-          Device linking, account sync, and backoffice tools will live here.
-        </p>
-      </div>
-    </main>
-  )
-}
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { AuthProvider } from './context/AuthContext.jsx'
+import AdminPlaceholderPage from './pages/AdminPlaceholderPage.jsx'
+import AuthCallbackPage from './pages/AuthCallbackPage.jsx'
+import AuthPage from './pages/AuthPage.jsx'
+import HomePage from './pages/HomePage.jsx'
+import LinkTvPage from './pages/LinkTvPage.jsx'
 
 export default function App() {
   return (
-    <BrowserRouter basename={import.meta.env.BASE_URL}>
-      <Routes>
-        <Route path="/" element={<HomePlaceholder />} />
-        <Route path="*" element={<HomePlaceholder />} />
-      </Routes>
+    <BrowserRouter basename="/portal">
+      <AuthProvider>
+        <Routes>
+          <Route path="/" element={<HomePage />} />
+          <Route path="/login" element={<AuthPage mode="login" />} />
+          <Route path="/register" element={<AuthPage mode="register" />} />
+          <Route path="/auth/callback" element={<AuthCallbackPage />} />
+          <Route path="/link" element={<LinkTvPage />} />
+          <Route path="/admin/*" element={<AdminPlaceholderPage />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </AuthProvider>
     </BrowserRouter>
   )
 }
