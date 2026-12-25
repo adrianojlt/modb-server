@@ -56,6 +56,20 @@ public class GlobalExceptionHandler {
         return buildError(HttpStatus.BAD_REQUEST, ex.getMessage(), request);
     }
 
+    @ExceptionHandler(InvalidSyncSectionException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidSyncSection(
+            InvalidSyncSectionException ex,
+            HttpServletRequest request) {
+        return buildError(HttpStatus.BAD_REQUEST, ex.getMessage(), request);
+    }
+
+    @ExceptionHandler(InvalidSyncPayloadException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidSyncPayload(
+            InvalidSyncPayloadException ex,
+            HttpServletRequest request) {
+        return buildError(HttpStatus.BAD_REQUEST, ex.getMessage(), request);
+    }
+
     @ExceptionHandler(DeviceCodeNotFoundException.class)
     public ResponseEntity<ErrorResponse> handleDeviceCodeNotFound(
             DeviceCodeNotFoundException ex,
