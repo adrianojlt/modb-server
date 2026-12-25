@@ -16,6 +16,7 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
@@ -23,12 +24,14 @@ import org.springframework.test.web.servlet.MvcResult;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import pt.adrianojlt.modb.auth.dto.LoginRequest;
 import pt.adrianojlt.modb.auth.dto.RefreshRequest;
 import pt.adrianojlt.modb.auth.dto.RegisterRequest;
 import pt.adrianojlt.modb.auth.entity.AuthExchangeCode;
 import pt.adrianojlt.modb.auth.entity.AuthSession;
 import pt.adrianojlt.modb.auth.entity.DeviceCode;
 import pt.adrianojlt.modb.auth.entity.User;
+import pt.adrianojlt.modb.auth.entity.UserRole;
 import pt.adrianojlt.modb.auth.repository.AuthExchangeCodeRepository;
 import pt.adrianojlt.modb.auth.repository.AuthSessionRepository;
 import pt.adrianojlt.modb.auth.repository.DeviceCodeRepository;
@@ -68,6 +71,9 @@ class TelemetryAdminIntegrationTest {
 
     @Autowired
     private UserRepository userRepository;
+
+    @Autowired
+    private PasswordEncoder passwordEncoder;
 
     @Autowired
     private UserSyncRepository userSyncRepository;
@@ -375,9 +381,7 @@ class TelemetryAdminIntegrationTest {
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + userToken))
                 .andExpect(status().isForbidden());
 
-        String adminToken = registerUser("admin@example.com", "adminPass123", "Admin", "web", "Firefox")
-                .get("accessToken")
-                .asText();
+        String adminToken = createAdminAndLogin();
 
         mockMvc.perform(get(ADMIN_OVERVIEW_ENDPOINT)
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
@@ -397,9 +401,7 @@ class TelemetryAdminIntegrationTest {
 
     @Test
     void adminOverviewAggregatesInstallsBreakdownsHealthAndDailyActivity() throws Exception {
-        String adminToken = registerUser("admin@example.com", "adminPass123", "Admin", "web", "Chrome")
-                .get("accessToken")
-                .asText();
+        String adminToken = createAdminAndLogin();
         String syncedUserToken = registerUser("synced@example.com", "secretPass123", "Synced", "phone", "Pixel")
                 .get("accessToken")
                 .asText();
@@ -597,9 +599,7 @@ class TelemetryAdminIntegrationTest {
 
     @Test
     void adminEventsSupportsFilteringPaginationAndMetaParsing() throws Exception {
-        String adminToken = registerUser("admin@example.com", "adminPass123", "Admin", "web", "Chrome")
-                .get("accessToken")
-                .asText();
+        String adminToken = createAdminAndLogin();
         Instant now = Instant.now();
 
         telemetryEventRepository.saveAll(List.of(
@@ -684,9 +684,7 @@ class TelemetryAdminIntegrationTest {
 
     @Test
     void adminUsersListsSyncStatsActiveSessionsAndRevocationBlocksRefresh() throws Exception {
-        String adminToken = registerUser("admin@example.com", "adminPass123", "Admin", "web", "Chrome")
-                .get("accessToken")
-                .asText();
+        String adminToken = createAdminAndLogin();
         JsonNode viewerReg = registerUser("viewer@example.com", "secretPass123", "Viewer", "tv", "Shield TV");
         String viewerAccessToken = viewerReg.get("accessToken").asText();
         String viewerRefreshToken = viewerReg.get("refreshToken").asText();
@@ -791,6 +789,29 @@ class TelemetryAdminIntegrationTest {
         event.put("deviceType", deviceType);
         event.put("installId", installId);
         return event;
+    }
+
+    private String createAdminAndLogin() throws Exception {
+        String email = "admin@example.com";
+        String password = "adminPass123";
+        userRepository.save(new User(
+                email,
+                null,
+                passwordEncoder.encode(password),
+                "Admin",
+                UserRole.ADMIN,
+                Instant.now()));
+
+        MvcResult result = mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                new LoginRequest(email, password, "web", "Chrome"))))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        return objectMapper.readTree(result.getResponse().getContentAsString())
+                .get("accessToken")
+                .asText();
     }
 
     private JsonNode registerUser(

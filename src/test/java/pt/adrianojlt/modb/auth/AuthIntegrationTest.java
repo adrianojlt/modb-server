@@ -2,6 +2,7 @@ package pt.adrianojlt.modb.auth;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -125,26 +126,25 @@ class AuthIntegrationTest {
     }
 
     @Test
-    void registerAssignsAdminRoleCaseInsensitivelyWhenListedInAdminEmails() throws Exception {
-        RegisterRequest request = new RegisterRequest(
-                "ADMIN@EXAMPLE.COM",
-                "adminPass123",
-                "Site Admin",
-                "web",
-                "Firefox");
+    void registerRefusesAdminEmailCaseInsensitivelyLikeADuplicate() throws Exception {
+        for (String email : List.of("admin@example.com", "ADMIN@example.com")) {
+            RegisterRequest request = new RegisterRequest(
+                    email,
+                    "adminPass123",
+                    "Site Admin",
+                    "web",
+                    "Firefox");
 
-        MvcResult result = mockMvc.perform(post("/api/auth/register")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(request)))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.user.email").value("admin@example.com"))
-                .andExpect(jsonPath("$.user.role").value("ADMIN"))
-                .andReturn();
+            mockMvc.perform(post("/api/auth/register")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(request)))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.status").value(409))
+                    .andExpect(jsonPath("$.message").value("Email already registered"))
+                    .andExpect(jsonPath("$.path").value("/api/auth/register"));
+        }
 
-        JsonNode body = objectMapper.readTree(result.getResponse().getContentAsString());
-        Claims claims = jwtService.parseClaims(body.get("accessToken").asText());
-
-        assertThat(claims.get(JwtService.CLAIM_ROLE, String.class)).isEqualTo("ADMIN");
+        assertThat(userRepository.count()).isZero();
     }
 
     @Test
@@ -183,7 +183,7 @@ class AuthIntegrationTest {
     }
 
     @Test
-    void loginUpdatesLastSeenSyncsAdminRoleAndRejectsInvalidCredentials() throws Exception {
+    void loginUpdatesLastSeenKeepsUserRoleAndRejectsInvalidCredentials() throws Exception {
         Instant older = Instant.now().minus(2, ChronoUnit.DAYS);
         User adminCandidate = new User(
                 "admin@example.com",
@@ -215,11 +215,44 @@ class AuthIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.accessToken").isNotEmpty())
                 .andExpect(jsonPath("$.refreshToken").isNotEmpty())
-                .andExpect(jsonPath("$.user.role").value("ADMIN"));
+                .andExpect(jsonPath("$.user.role").value("USER"));
 
         User updated = userRepository.findByEmailIgnoreCase("admin@example.com").orElseThrow();
-        assertThat(updated.getRole()).isEqualTo(UserRole.ADMIN);
+        assertThat(updated.getRole()).isEqualTo(UserRole.USER);
         assertThat(updated.getLastSeenAt()).isAfter(older);
+    }
+
+    @Test
+    void loginAndRefreshDoNotGiveAdminAccessToUserWithAdminEmail() throws Exception {
+        saveAdminEmailUser(UserRole.USER);
+
+        JsonNode loggedIn = loginAdminEmailUser();
+        assertThat(loggedIn.get("user").get("role").asText()).isEqualTo("USER");
+        assertAdminOverviewStatus(loggedIn.get("accessToken").asText(), 403);
+
+        RefreshRequest refreshRequest = new RefreshRequest(loggedIn.get("refreshToken").asText());
+        MvcResult refreshResult = mockMvc.perform(post("/api/auth/refresh")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(refreshRequest)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.user.role").value("USER"))
+                .andReturn();
+
+        JsonNode refreshed = objectMapper.readTree(refreshResult.getResponse().getContentAsString());
+        assertAdminOverviewStatus(refreshed.get("accessToken").asText(), 403);
+
+        User stored = userRepository.findByEmailIgnoreCase("admin@example.com").orElseThrow();
+        assertThat(stored.getRole()).isEqualTo(UserRole.USER);
+    }
+
+    @Test
+    void loginKeepsStoredAdminRole() throws Exception {
+        saveAdminEmailUser(UserRole.ADMIN);
+
+        JsonNode loggedIn = loginAdminEmailUser();
+
+        assertThat(loggedIn.get("user").get("role").asText()).isEqualTo("ADMIN");
+        assertAdminOverviewStatus(loggedIn.get("accessToken").asText(), 200);
     }
 
     @Test
@@ -330,6 +363,33 @@ class AuthIntegrationTest {
                         .content(objectMapper.writeValueAsString(
                                 new ExchangeCodeRequest(expiredRawCode, "mobile", "Pixel 9"))))
                 .andExpect(status().isUnauthorized());
+    }
+
+    private void saveAdminEmailUser(UserRole role) {
+        userRepository.save(new User(
+                "admin@example.com",
+                null,
+                passwordEncoder.encode("secretPass123"),
+                "Admin User",
+                role,
+                Instant.now()));
+    }
+
+    private JsonNode loginAdminEmailUser() throws Exception {
+        LoginRequest request = new LoginRequest("admin@example.com", "secretPass123", "web", "Chrome");
+        MvcResult result = mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        return objectMapper.readTree(result.getResponse().getContentAsString());
+    }
+
+    private void assertAdminOverviewStatus(String accessToken, int expectedStatus) throws Exception {
+        mockMvc.perform(get("/api/admin/overview")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken))
+                .andExpect(status().is(expectedStatus));
     }
 
     private JsonNode registerUser(String email, String password) throws Exception {

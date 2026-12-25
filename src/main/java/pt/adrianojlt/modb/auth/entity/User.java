@@ -102,6 +102,10 @@ public class User {
         this.role = UserRole.ADMIN;
     }
 
+    public void clearPasswordHash() {
+        this.passwordHash = null;
+    }
+
     public void linkGoogleSub(String subject) {
         this.googleSub = subject;
     }

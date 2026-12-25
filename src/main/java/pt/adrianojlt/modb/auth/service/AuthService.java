@@ -72,19 +72,19 @@ public class AuthService {
     public AuthResponse register(RegisterRequest request) {
         String normalizedEmail = normalizeEmail(request.email());
 
-        if (userRepository.existsByEmailIgnoreCase(normalizedEmail)) {
+        if (adminRoleResolver.isAdminEmail(normalizedEmail)
+                || userRepository.existsByEmailIgnoreCase(normalizedEmail)) {
             throw new EmailAlreadyRegisteredException();
         }
 
         Instant now = clock.instant();
-        UserRole role = adminRoleResolver.resolveRole(normalizedEmail, UserRole.USER);
         String passwordHash = passwordEncoder.encode(request.password());
         User user = new User(
                 normalizedEmail,
                 null,
                 passwordHash,
                 normalizeOptional(request.displayName()),
-                role,
+                UserRole.USER,
                 now);
         User saved = userRepository.save(user);
         log.info("user_registered user_id={} role={}", saved.getId(), saved.getRole());

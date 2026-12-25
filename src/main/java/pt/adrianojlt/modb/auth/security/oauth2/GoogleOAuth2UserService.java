@@ -14,6 +14,7 @@ import pt.adrianojlt.modb.auth.entity.User;
 import pt.adrianojlt.modb.auth.entity.UserRole;
 import pt.adrianojlt.modb.auth.repository.UserRepository;
 import pt.adrianojlt.modb.auth.security.AdminRoleResolver;
+import pt.adrianojlt.modb.auth.service.AuthSessionService;
 
 @Service
 public class GoogleOAuth2UserService {
@@ -24,14 +25,17 @@ public class GoogleOAuth2UserService {
     private final Clock clock;
     private final UserRepository userRepository;
     private final AdminRoleResolver adminRoleResolver;
+    private final AuthSessionService authSessionService;
 
     public GoogleOAuth2UserService(
             Clock clock,
             UserRepository userRepository,
-            AdminRoleResolver adminRoleResolver) {
+            AdminRoleResolver adminRoleResolver,
+            AuthSessionService authSessionService) {
         this.clock = clock;
         this.userRepository = userRepository;
         this.adminRoleResolver = adminRoleResolver;
+        this.authSessionService = authSessionService;
     }
 
     @Transactional
@@ -52,6 +56,13 @@ public class GoogleOAuth2UserService {
 
         if (byEmail.isPresent()) {
             User linked = byEmail.get();
+
+            // The account creator never proved they own this email, so their access must not survive the promotion.
+            if (linked.getRole() != UserRole.ADMIN && adminRoleResolver.isAdminEmail(linked.getEmail())) {
+                linked.clearPasswordHash();
+                authSessionService.revokeActiveSessions(linked);
+            }
+
             linked.linkGoogleSub(googleSub);
             refreshUser(linked, displayName, now);
             log.info("google_login_linked_user user_id={}", linked.getId());

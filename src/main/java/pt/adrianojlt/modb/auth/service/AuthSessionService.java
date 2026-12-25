@@ -3,6 +3,7 @@ package pt.adrianojlt.modb.auth.service;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -15,7 +16,6 @@ import pt.adrianojlt.modb.auth.entity.AuthSession;
 import pt.adrianojlt.modb.auth.entity.User;
 import pt.adrianojlt.modb.auth.repository.AuthSessionRepository;
 import pt.adrianojlt.modb.auth.repository.UserRepository;
-import pt.adrianojlt.modb.auth.security.AdminRoleResolver;
 import pt.adrianojlt.modb.auth.security.JwtService;
 import pt.adrianojlt.modb.auth.security.OpaqueTokenService;
 import pt.adrianojlt.modb.common.exception.InvalidRefreshTokenException;
@@ -29,7 +29,6 @@ public class AuthSessionService {
     private final Clock clock;
     private final JwtService jwtService;
     private final UserRepository userRepository;
-    private final AdminRoleResolver adminRoleResolver;
     private final OpaqueTokenService opaqueTokenService;
     private final AuthSessionRepository authSessionRepository;
 
@@ -37,13 +36,11 @@ public class AuthSessionService {
             Clock clock,
             JwtService jwtService,
             UserRepository userRepository,
-            AdminRoleResolver adminRoleResolver,
             OpaqueTokenService opaqueTokenService,
             AuthSessionRepository authSessionRepository) {
         this.clock = clock;
         this.jwtService = jwtService;
         this.userRepository = userRepository;
-        this.adminRoleResolver = adminRoleResolver;
         this.opaqueTokenService = opaqueTokenService;
         this.authSessionRepository = authSessionRepository;
     }
@@ -51,7 +48,7 @@ public class AuthSessionService {
     @Transactional
     public AuthResponse createSession(User user, String deviceType, String deviceName) {
         Instant now = clock.instant();
-        syncUserOnLogin(user, now);
+        markUserSeen(user, now);
 
         String rawRefreshToken = opaqueTokenService.generateOpaqueToken();
         String refreshTokenHash = opaqueTokenService.sha256Hex(rawRefreshToken);
@@ -90,7 +87,7 @@ public class AuthSessionService {
         authSessionRepository.save(session);
 
         User user = session.getUser();
-        syncUserOnLogin(user, now);
+        markUserSeen(user, now);
 
         String accessToken = jwtService.generateAccessToken(user);
 
@@ -110,13 +107,18 @@ public class AuthSessionService {
         });
     }
 
-    private void syncUserOnLogin(User user, Instant now) {
+    @Transactional
+    public void revokeActiveSessions(User user) {
+        Instant now = clock.instant();
+        List<AuthSession> sessions = authSessionRepository.findActiveByUserIds(List.of(user.getId()), now);
+
+        sessions.forEach(session -> session.revoke(now));
+        authSessionRepository.saveAll(sessions);
+        log.info("user_sessions_revoked user_id={} count={}", user.getId(), sessions.size());
+    }
+
+    private void markUserSeen(User user, Instant now) {
         user.markSeen(now);
-
-        if (adminRoleResolver.isAdminEmail(user.getEmail())) {
-            user.promoteToAdmin();
-        }
-
         userRepository.save(user);
     }
 

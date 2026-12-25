@@ -28,6 +28,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 import jakarta.servlet.http.Cookie;
 import pt.adrianojlt.modb.auth.dto.ExchangeCodeRequest;
+import pt.adrianojlt.modb.auth.dto.LoginRequest;
+import pt.adrianojlt.modb.auth.dto.RefreshRequest;
 import pt.adrianojlt.modb.auth.entity.User;
 import pt.adrianojlt.modb.auth.entity.UserRole;
 import pt.adrianojlt.modb.auth.repository.AuthExchangeCodeRepository;
@@ -161,6 +163,52 @@ class OAuth2IntegrationTest {
     }
 
     @Test
+    void googleLinkThatPromotesToAdminRevokesPasswordAndSessions() throws Exception {
+        savePasswordUser("admin@example.com", UserRole.USER);
+        String refreshToken = loginAndGetRefreshToken("admin@example.com");
+
+        User linked = googleOAuth2UserService.findOrLinkOrCreateUser(
+                "google-sub-123",
+                "admin@example.com",
+                "Google Admin");
+
+        assertThat(linked.getRole()).isEqualTo(UserRole.ADMIN);
+        assertLoginAndRefreshStatus("admin@example.com", refreshToken, 401);
+
+        User stored = userRepository.findByEmailIgnoreCase("admin@example.com").orElseThrow();
+        assertThat(stored.getRole()).isEqualTo(UserRole.ADMIN);
+        assertThat(stored.getPasswordHash()).isNull();
+    }
+
+    @Test
+    void googleLinkKeepsPasswordAndSessionsOfNonAdminEmail() throws Exception {
+        savePasswordUser("user@example.com", UserRole.USER);
+        String refreshToken = loginAndGetRefreshToken("user@example.com");
+
+        User linked = googleOAuth2UserService.findOrLinkOrCreateUser(
+                "google-sub-456",
+                "user@example.com",
+                "Google User");
+
+        assertThat(linked.getRole()).isEqualTo(UserRole.USER);
+        assertLoginAndRefreshStatus("user@example.com", refreshToken, 200);
+    }
+
+    @Test
+    void googleLinkKeepsPasswordAndSessionsOfExistingAdmin() throws Exception {
+        savePasswordUser("admin@example.com", UserRole.ADMIN);
+        String refreshToken = loginAndGetRefreshToken("admin@example.com");
+
+        User linked = googleOAuth2UserService.findOrLinkOrCreateUser(
+                "google-sub-123",
+                "admin@example.com",
+                "Google Admin");
+
+        assertThat(linked.getRole()).isEqualTo(UserRole.ADMIN);
+        assertLoginAndRefreshStatus("admin@example.com", refreshToken, 200);
+    }
+
+    @Test
     void oauth2SuccessHandlerIssuesExchangeCodeAndPreservesMobileRedirect() throws Exception {
         OidcIdToken idToken = new OidcIdToken(
                 "token-value",
@@ -212,5 +260,41 @@ class OAuth2IntegrationTest {
         assertThat(response.getRedirectedUrl())
                 .isEqualTo("http://localhost:5173/portal/auth/callback?error=oauth2_authentication_failed");
         assertThat(response.getHeader(HttpHeaders.SET_COOKIE)).contains("Max-Age=0");
+    }
+
+    private void savePasswordUser(String email, UserRole role) {
+        userRepository.save(new User(
+                email,
+                null,
+                passwordEncoder.encode("secretPass123"),
+                null,
+                role,
+                Instant.now()));
+    }
+
+    private String loginAndGetRefreshToken(String email) throws Exception {
+        MvcResult result = mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                new LoginRequest(email, "secretPass123", "web", "Chrome"))))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        return objectMapper.readTree(result.getResponse().getContentAsString())
+                .get("refreshToken")
+                .asText();
+    }
+
+    private void assertLoginAndRefreshStatus(String email, String refreshToken, int expectedStatus) throws Exception {
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                new LoginRequest(email, "secretPass123", "web", "Chrome"))))
+                .andExpect(status().is(expectedStatus));
+
+        mockMvc.perform(post("/api/auth/refresh")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new RefreshRequest(refreshToken))))
+                .andExpect(status().is(expectedStatus));
     }
 }
