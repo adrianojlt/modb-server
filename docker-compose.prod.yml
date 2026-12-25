@@ -1,4 +1,20 @@
 services:
+  modb:
+    image: nginx:alpine
+    container_name: modb
+    restart: unless-stopped
+    volumes:
+      - ./html:/usr/share/nginx/html:ro
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    networks:
+      - proxy
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.modb.rule=Host(`${APP_DOMAIN:-modb.teixeiradas.ddns.net}`)
+      - traefik.http.routers.modb.entrypoints=websecure
+      - traefik.http.routers.modb.tls.certresolver=le
+      - traefik.http.services.modb.loadbalancer.server.port=80
+
   modb-fe:
     image: ghcr.io/adrianojlt/modb-server-fe:latest
     container_name: modb-fe
