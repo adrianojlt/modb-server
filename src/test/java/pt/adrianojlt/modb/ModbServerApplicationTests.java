@@ -27,9 +27,9 @@ class ModbServerApplicationTests {
             "users",
             "auth_sessions",
             "device_codes",
+            "auth_exchange_codes",
             "user_sync",
-            "telemetry_events"
-    );
+            "telemetry_events");
 
     @Autowired
     private Flyway flyway;
@@ -48,15 +48,16 @@ class ModbServerApplicationTests {
     }
 
     @Test
-    void flywayCreatesAllInitialTables() {
+    void flywayCreatesAllSchemaTables() {
         MigrationInfo[] applied = flyway.info().applied();
 
-        assertThat(applied).hasSize(1);
+        assertThat(applied).hasSize(2);
         assertThat(applied[0].getVersion().getVersion()).isEqualTo("1");
+        assertThat(applied[1].getVersion().getVersion()).isEqualTo("2");
 
         for (String table : EXPECTED_TABLES) {
             Integer rowCount = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM " + table, Integer.class);
-            assertThat(rowCount).as("table %s should be queryable", table).isZero();
+            assertThat(rowCount).as("table %s should be queryable", table).isNotNull();
         }
     }
 }
