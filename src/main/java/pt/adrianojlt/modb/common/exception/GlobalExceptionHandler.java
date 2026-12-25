@@ -70,6 +70,27 @@ public class GlobalExceptionHandler {
         return buildError(HttpStatus.BAD_REQUEST, ex.getMessage(), request);
     }
 
+    @ExceptionHandler(InvalidTelemetryEventException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidTelemetryEvent(
+            InvalidTelemetryEventException ex,
+            HttpServletRequest request) {
+        return buildError(HttpStatus.BAD_REQUEST, ex.getMessage(), request);
+    }
+
+    @ExceptionHandler(TelemetryRateLimitExceededException.class)
+    public ResponseEntity<ErrorResponse> handleTelemetryRateLimitExceeded(
+            TelemetryRateLimitExceededException ex,
+            HttpServletRequest request) {
+        return buildError(HttpStatus.TOO_MANY_REQUESTS, ex.getMessage(), request);
+    }
+
+    @ExceptionHandler(AuthSessionNotFoundException.class)
+    public ResponseEntity<ErrorResponse> handleAuthSessionNotFound(
+            AuthSessionNotFoundException ex,
+            HttpServletRequest request) {
+        return buildError(HttpStatus.NOT_FOUND, ex.getMessage(), request);
+    }
+
     @ExceptionHandler(DeviceCodeNotFoundException.class)
     public ResponseEntity<ErrorResponse> handleDeviceCodeNotFound(
             DeviceCodeNotFoundException ex,

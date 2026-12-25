@@ -25,3 +25,6 @@ app:
       google:
         client-id: ""
         client-secret: ""
+  telemetry:
+    retention-days: 90
+    rate-limit-per-minute: 120

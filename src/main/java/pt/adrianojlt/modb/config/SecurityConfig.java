@@ -50,7 +50,8 @@ public class SecurityConfig {
     private static final String OAUTH2_AUTHORIZATION_PATTERN = "/api/oauth2/authorization/**";
     private static final String OAUTH2_CALLBACK_URI = "/api/login/oauth2/code/*";
     private static final String OAUTH2_CALLBACK_PATTERN = "/api/login/oauth2/code/**";
-    private static final String[] PUBLIC_AUTH_POST_ENDPOINTS = {
+    private static final String[] PUBLIC_POST_ENDPOINTS = {
+            "/api/events",
             "/api/auth/register",
             "/api/auth/login",
             "/api/auth/exchange",
@@ -95,7 +96,7 @@ public class SecurityConfig {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.GET, HEALTH_ENDPOINT, PROVIDERS_ENDPOINT).permitAll()
-                        .requestMatchers(HttpMethod.POST, PUBLIC_AUTH_POST_ENDPOINTS).permitAll()
+                        .requestMatchers(HttpMethod.POST, PUBLIC_POST_ENDPOINTS).permitAll()
                         .requestMatchers(OAUTH2_AUTHORIZATION_PATTERN, OAUTH2_CALLBACK_PATTERN).permitAll()
                         .requestMatchers(ADMIN_PATH_PATTERN).hasRole(UserRole.ADMIN.name())
                         .anyRequest().authenticated())
