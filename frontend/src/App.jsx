@@ -4,6 +4,8 @@ import AdminRoute from './components/admin/AdminRoute.jsx'
 import { AuthProvider } from './context/AuthContext.jsx'
 import AdminDashboardPage from './pages/admin/AdminDashboardPage.jsx'
 import AdminEventsPage from './pages/admin/AdminEventsPage.jsx'
+import AdminInstallDetailPage from './pages/admin/AdminInstallDetailPage.jsx'
+import AdminInstallsPage from './pages/admin/AdminInstallsPage.jsx'
 import AdminUsersPage from './pages/admin/AdminUsersPage.jsx'
 import AuthCallbackPage from './pages/AuthCallbackPage.jsx'
 import AuthPage from './pages/AuthPage.jsx'
@@ -24,6 +26,8 @@ export default function App() {
             <Route element={<AdminLayout />}>
               <Route index element={<AdminDashboardPage />} />
               <Route path="events" element={<AdminEventsPage />} />
+              <Route path="installs" element={<AdminInstallsPage />} />
+              <Route path="installs/:installId" element={<AdminInstallDetailPage />} />
               <Route path="users" element={<AdminUsersPage />} />
               <Route path="*" element={<Navigate to="/admin" replace />} />
             </Route>

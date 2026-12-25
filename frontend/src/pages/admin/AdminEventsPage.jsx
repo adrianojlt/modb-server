@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { apiClient } from '../../api/client.js'
+import InstallLink from '../../components/admin/InstallLink.jsx'
 import Spinner from '../../components/Spinner.jsx'
 import {
   formatDateTime,
@@ -15,6 +16,7 @@ const DEFAULT_DAYS = '7'
 
 const EVENT_TYPE_OPTIONS = [
   'app_open',
+  'install_info',
   'vod_play_ok',
   'vod_play_error',
   'vod_play_fallback',
@@ -63,6 +65,7 @@ export default function AdminEventsPage() {
   const target = searchParams.get('target') || ''
   const appVersion = searchParams.get('appVersion') || ''
   const deviceType = searchParams.get('deviceType') || ''
+  const installId = searchParams.get('installId') || ''
   const days = normalizeDays(searchParams.get('days'))
   const page = parsePositiveInt(searchParams.get('page'), 0)
 
@@ -118,11 +121,12 @@ export default function AdminEventsPage() {
     if (target) params.set('target', target)
     if (appVersion) params.set('appVersion', appVersion)
     if (deviceType) params.set('deviceType', deviceType)
+    if (installId) params.set('installId', installId)
     params.set('days', days)
     params.set('page', String(page))
     params.set('size', String(PAGE_SIZE))
     return params.toString()
-  }, [eventType, outcome, target, appVersion, deviceType, days, page])
+  }, [eventType, outcome, target, appVersion, deviceType, installId, days, page])
 
   useEffect(() => {
     let cancelled = false
@@ -194,7 +198,13 @@ export default function AdminEventsPage() {
   }
 
   const hasActiveFilters = Boolean(
-    eventType || outcome || target || appVersion || deviceType || days !== DEFAULT_DAYS,
+    eventType ||
+      outcome ||
+      target ||
+      appVersion ||
+      deviceType ||
+      installId ||
+      days !== DEFAULT_DAYS,
   )
 
   const eventTypeOptions = useMemo(() => {
@@ -376,6 +386,13 @@ export default function AdminEventsPage() {
             ))}
           </select>
         </label>
+
+        {installId && (
+          <p className="text-xs text-text-muted sm:col-span-2 lg:col-span-6">
+            Só eventos da instalação{' '}
+            <span className="break-all font-mono text-accent">{installId}</span>
+          </p>
+        )}
       </form>
 
       {/* Error banner */}
@@ -486,12 +503,16 @@ export default function AdminEventsPage() {
                                 #{item.userId}
                               </span>
                             )}
-                            <span
-                              title={item.installId || undefined}
-                              className="font-mono text-[11px] text-text-subtle"
-                            >
-                              {truncateId(item.installId, 12)}
-                            </span>
+                            <InstallLink
+                              installId={item.installId}
+                              name={item.installName}
+                              className="max-w-[200px] truncate"
+                            />
+                            {item.installName && !item.installConfirmed && (
+                              <span className="font-mono text-[11px] text-text-subtle">
+                                {truncateId(item.installId, 12)}
+                              </span>
+                            )}
                           </div>
                         </td>
                       </tr>

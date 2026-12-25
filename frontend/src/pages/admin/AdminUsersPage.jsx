@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { apiClient } from '../../api/client.js'
+import InstallSummaryCard from '../../components/admin/InstallSummaryCard.jsx'
 import Spinner from '../../components/Spinner.jsx'
 import {
   formatDateTime,
@@ -203,7 +204,7 @@ export default function AdminUsersPage() {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[920px] border-collapse text-left text-xs">
+            <table className="w-full min-w-[1180px] border-collapse text-left text-xs">
               <thead>
                 <tr className="border-b border-border bg-canvas/50 text-[11px] font-semibold uppercase tracking-wider text-text-subtle">
                   <th className="px-4 py-3">Utilizador</th>
@@ -211,11 +212,13 @@ export default function AdminUsersPage() {
                   <th className="px-3 py-3">Último acesso</th>
                   <th className="px-3 py-3">Sync</th>
                   <th className="px-4 py-3">Sessões ativas</th>
+                  <th className="px-4 py-3">Instalações</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border/70 align-top">
                 {items.map((user) => {
                   const sessions = user.sessions ?? []
+                  const installs = user.installs ?? []
                   const isAdminRole = user.role === 'ADMIN'
 
                   return (
@@ -340,6 +343,18 @@ export default function AdminUsersPage() {
                                 </div>
                               )
                             })}
+                          </div>
+                        )}
+                      </td>
+
+                      <td className="px-4 py-4">
+                        {installs.length === 0 ? (
+                          <span className="text-xs text-text-subtle">Sem instalações</span>
+                        ) : (
+                          <div className="space-y-2">
+                            {installs.map((install) => (
+                              <InstallSummaryCard key={install.installId} install={install} />
+                            ))}
                           </div>
                         )}
                       </td>

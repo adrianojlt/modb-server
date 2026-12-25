@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { apiClient } from '../../api/client.js'
 import Spinner from '../../components/Spinner.jsx'
 import {
@@ -13,6 +13,11 @@ const PERIOD_OPTIONS = [
   { days: 1, label: '24h' },
   { days: 7, label: '7 dias' },
   { days: 30, label: '30 dias' },
+]
+
+const INSTALL_SCOPE_OPTIONS = [
+  { confirmedOnly: true, label: 'Confirmadas' },
+  { confirmedOnly: false, label: 'Todas' },
 ]
 
 function RefreshIcon({ spinning }) {
@@ -123,6 +128,7 @@ function DailyActivityChart({ items }) {
 export default function AdminDashboardPage() {
   const navigate = useNavigate()
   const [days, setDays] = useState(7)
+  const [confirmedOnly, setConfirmedOnly] = useState(true)
   const [refreshTick, setRefreshTick] = useState(0)
   const [overview, setOverview] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -135,7 +141,9 @@ export default function AdminDashboardPage() {
     setErrorMessage('')
 
     apiClient
-      .get(`/admin/overview?days=${days}`, { signal: controller.signal })
+      .get(`/admin/overview?days=${days}&confirmedOnly=${confirmedOnly}`, {
+        signal: controller.signal,
+      })
       .then((data) => {
         if (!cancelled) {
           setOverview(data)
@@ -159,7 +167,7 @@ export default function AdminDashboardPage() {
       cancelled = true
       controller.abort()
     }
-  }, [days, refreshTick])
+  }, [days, confirmedOnly, refreshTick])
 
   const selectedPeriodLabel =
     PERIOD_OPTIONS.find((option) => option.days === days)?.label || `${days} dias`
@@ -189,6 +197,7 @@ export default function AdminDashboardPage() {
     0,
   )
 
+  const unconfirmedInstalls = overview?.unconfirmedInstalls ?? 0
   const vodHealth = overview?.vodHealth ?? []
   const tvHealth = overview?.tvHealth ?? []
   const dailyActivity = overview?.dailyActivity ?? []
@@ -224,6 +233,31 @@ export default function AdminDashboardPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <div
+            className="inline-flex rounded-xl border border-border bg-surface p-1"
+            role="group"
+            aria-label="Selecionar instalações"
+          >
+            {INSTALL_SCOPE_OPTIONS.map((option) => {
+              const active = option.confirmedOnly === confirmedOnly
+              return (
+                <button
+                  key={option.label}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setConfirmedOnly(option.confirmedOnly)}
+                  className={`cursor-pointer rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+                    active
+                      ? 'bg-accent text-on-accent'
+                      : 'text-text-muted hover:text-text'
+                  }`}
+                >
+                  {option.label}
+                </button>
+              )
+            })}
+          </div>
+
           <div
             className="inline-flex rounded-xl border border-border bg-surface p-1"
             role="group"
@@ -274,6 +308,22 @@ export default function AdminDashboardPage() {
           >
             Tentar novamente
           </button>
+        </div>
+      )}
+
+      {/* Installs waiting for confirmation */}
+      {unconfirmedInstalls > 0 && (
+        <div className="rounded-2xl border border-warning/30 bg-warning/10 p-4 text-sm text-text-muted">
+          <Link
+            to="/admin/installs?status=unconfirmed"
+            className="font-semibold text-warning hover:underline"
+          >
+            {formatNumber(unconfirmedInstalls)}{' '}
+            {unconfirmedInstalls === 1
+              ? 'instalação por confirmar'
+              : 'instalações por confirmar'}
+          </Link>
+          {confirmedOnly && <span>. Não entram nos números abaixo.</span>}
         </div>
       )}
 

@@ -31,6 +31,17 @@ const NAV_ITEMS = [
     ),
   },
   {
+    to: '/admin/installs',
+    label: 'Instalações',
+    end: false,
+    icon: (
+      <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <rect x="6" y="3" width="12" height="18" rx="2" stroke="currentColor" strokeWidth="2" />
+        <path d="M11 17.5h2" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+      </svg>
+    ),
+  },
+  {
     to: '/admin/users',
     label: 'Utilizadores',
     end: false,

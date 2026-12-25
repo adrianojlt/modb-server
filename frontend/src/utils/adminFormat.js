@@ -168,3 +168,7 @@ export function truncateId(value, maxLength = 12) {
   }
   return `${text.slice(0, maxLength)}...`
 }
+
+export function getInstallPath(installId) {
+  return `/admin/installs/${encodeURIComponent(installId)}`
+}
