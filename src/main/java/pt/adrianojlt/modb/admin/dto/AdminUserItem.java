@@ -12,5 +12,6 @@ public record AdminUserItem(
         Instant lastSeenAt,
         Instant lastSyncAt,
         long syncedSectionsCount,
-        List<AdminSessionItem> sessions) {
+        List<AdminSessionItem> sessions,
+        List<AdminInstallSummary> installs) {
 }

@@ -38,6 +38,7 @@ import pt.adrianojlt.modb.auth.repository.DeviceCodeRepository;
 import pt.adrianojlt.modb.auth.repository.UserRepository;
 import pt.adrianojlt.modb.sync.repository.UserSyncRepository;
 import pt.adrianojlt.modb.telemetry.entity.TelemetryEvent;
+import pt.adrianojlt.modb.telemetry.repository.InstallRepository;
 import pt.adrianojlt.modb.telemetry.repository.TelemetryEventRepository;
 import pt.adrianojlt.modb.telemetry.service.RetentionCleanupService;
 import pt.adrianojlt.modb.telemetry.service.RetentionCleanupService.CleanupResult;
@@ -76,6 +77,9 @@ class TelemetryAdminIntegrationTest {
     private PasswordEncoder passwordEncoder;
 
     @Autowired
+    private InstallRepository installRepository;
+
+    @Autowired
     private UserSyncRepository userSyncRepository;
 
     @Autowired
@@ -99,6 +103,7 @@ class TelemetryAdminIntegrationTest {
     @BeforeEach
     void cleanDatabaseAndRateLimiter() {
         telemetryRateLimiter.reset();
+        installRepository.deleteAll();
         telemetryEventRepository.deleteAll();
         userSyncRepository.deleteAll();
         exchangeCodeRepository.deleteAll();
@@ -521,6 +526,7 @@ class TelemetryAdminIntegrationTest {
 
         MvcResult result = mockMvc.perform(get(ADMIN_OVERVIEW_ENDPOINT)
                         .param("days", "7")
+                        .param("confirmedOnly", "false")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
                 .andExpect(status().isOk())
                 .andReturn();

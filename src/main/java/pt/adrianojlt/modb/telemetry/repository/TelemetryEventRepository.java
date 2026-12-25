@@ -16,6 +16,14 @@ public interface TelemetryEventRepository
 
     List<TelemetryEvent> findByCreatedAtGreaterThanEqualOrderByCreatedAtAsc(Instant since);
 
+    @Query("""
+            select e from TelemetryEvent e
+            where e.createdAt >= :since
+              and e.installId in (select i.installId from Install i where i.confirmedAt is not null)
+            order by e.createdAt asc
+            """)
+    List<TelemetryEvent> findFromConfirmedInstallsSince(@Param("since") Instant since);
+
     @Modifying
     @Query("delete from TelemetryEvent e where e.createdAt < :cutoff")
     int deleteOlderThan(@Param("cutoff") Instant cutoff);

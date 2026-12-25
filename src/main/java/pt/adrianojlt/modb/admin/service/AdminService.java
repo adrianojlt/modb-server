@@ -14,6 +14,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -30,11 +32,16 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 import jakarta.persistence.criteria.Predicate;
 import pt.adrianojlt.modb.admin.dto.AdminEventItem;
+import pt.adrianojlt.modb.admin.dto.AdminInstallDetailResponse;
+import pt.adrianojlt.modb.admin.dto.AdminInstallItem;
+import pt.adrianojlt.modb.admin.dto.AdminInstallSummary;
+import pt.adrianojlt.modb.admin.dto.AdminInstallUpdateRequest;
 import pt.adrianojlt.modb.admin.dto.AdminOverviewResponse;
 import pt.adrianojlt.modb.admin.dto.AdminSessionItem;
 import pt.adrianojlt.modb.admin.dto.AdminUserItem;
 import pt.adrianojlt.modb.admin.dto.DailyActivityItem;
 import pt.adrianojlt.modb.admin.dto.DeviceBreakdownResponse;
+import pt.adrianojlt.modb.admin.dto.InstallStatus;
 import pt.adrianojlt.modb.admin.dto.PagedResponse;
 import pt.adrianojlt.modb.admin.dto.TvHealthItem;
 import pt.adrianojlt.modb.admin.dto.VersionBreakdownItem;
@@ -44,11 +51,14 @@ import pt.adrianojlt.modb.auth.entity.User;
 import pt.adrianojlt.modb.auth.repository.AuthSessionRepository;
 import pt.adrianojlt.modb.auth.repository.UserRepository;
 import pt.adrianojlt.modb.common.exception.AuthSessionNotFoundException;
+import pt.adrianojlt.modb.common.exception.InstallNotFoundException;
 import pt.adrianojlt.modb.sync.repository.UserSyncRepository;
 import pt.adrianojlt.modb.sync.repository.UserSyncRepository.UserSyncSummary;
+import pt.adrianojlt.modb.telemetry.entity.Install;
 import pt.adrianojlt.modb.telemetry.entity.TelemetryDeviceType;
 import pt.adrianojlt.modb.telemetry.entity.TelemetryEvent;
 import pt.adrianojlt.modb.telemetry.entity.TelemetryOutcome;
+import pt.adrianojlt.modb.telemetry.repository.InstallRepository;
 import pt.adrianojlt.modb.telemetry.repository.TelemetryEventRepository;
 
 @Service
@@ -65,6 +75,7 @@ public class AdminService {
     private static final String FIELD_OUTCOME = "outcome";
     private static final String FIELD_CREATED_AT = "createdAt";
     private static final String FIELD_EVENT_TYPE = "eventType";
+    private static final String FIELD_INSTALL_ID = "installId";
     private static final String FIELD_APP_VERSION = "appVersion";
     private static final String FIELD_DEVICE_TYPE = "deviceType";
     private static final String META_FIELD_NAME = "name";
@@ -76,6 +87,7 @@ public class AdminService {
     private final Clock clock;
     private final ObjectMapper objectMapper;
     private final UserRepository userRepository;
+    private final InstallRepository installRepository;
     private final UserSyncRepository userSyncRepository;
     private final AuthSessionRepository authSessionRepository;
     private final TelemetryEventRepository telemetryEventRepository;
@@ -84,28 +96,32 @@ public class AdminService {
             Clock clock,
             ObjectMapper objectMapper,
             UserRepository userRepository,
+            InstallRepository installRepository,
             UserSyncRepository userSyncRepository,
             AuthSessionRepository authSessionRepository,
             TelemetryEventRepository telemetryEventRepository) {
         this.clock = clock;
         this.objectMapper = objectMapper;
         this.userRepository = userRepository;
+        this.installRepository = installRepository;
         this.userSyncRepository = userSyncRepository;
         this.authSessionRepository = authSessionRepository;
         this.telemetryEventRepository = telemetryEventRepository;
     }
 
     @Transactional(readOnly = true)
-    public AdminOverviewResponse getOverview(int requestedDays) {
+    public AdminOverviewResponse getOverview(int requestedDays, boolean confirmedOnly) {
         int days = Math.clamp(requestedDays, MIN_DAYS, MAX_DAYS);
         Instant now = clock.instant();
         Instant last24h = now.minus(24, ChronoUnit.HOURS);
         Instant periodStart = now.minus(days, ChronoUnit.DAYS);
 
-        List<TelemetryEvent> periodEvents = telemetryEventRepository
-                .findByCreatedAtGreaterThanEqualOrderByCreatedAtAsc(periodStart);
+        List<TelemetryEvent> periodEvents = confirmedOnly
+                ? telemetryEventRepository.findFromConfirmedInstallsSince(periodStart)
+                : telemetryEventRepository.findByCreatedAtGreaterThanEqualOrderByCreatedAtAsc(periodStart);
         long totalUsers = userRepository.count();
         long syncedUsers = userSyncRepository.countDistinctUsers();
+        long unconfirmedInstalls = installRepository.countByConfirmedAtIsNull();
 
         Set<String> installs24h = new HashSet<>();
         Map<String, TelemetryDeviceType> latestDeviceByInstall = new HashMap<>();
@@ -151,6 +167,7 @@ public class AdminService {
                 latestDeviceByInstall.size(),
                 totalUsers,
                 syncedUsers,
+                unconfirmedInstalls,
                 deviceBreakdown,
                 versionBreakdown,
                 vodHealth,
@@ -165,6 +182,7 @@ public class AdminService {
             String target,
             String appVersion,
             String deviceType,
+            String installId,
             int requestedDays,
             int page,
             int size) {
@@ -179,15 +197,17 @@ public class AdminService {
                 outcome,
                 target,
                 appVersion,
-                deviceType);
+                deviceType,
+                installId);
         PageRequest pageable = PageRequest.of(
                 clampedPage,
                 clampedSize,
                 Sort.by(Sort.Order.desc(FIELD_CREATED_AT), Sort.Order.desc(FIELD_ID)));
 
         Page<TelemetryEvent> resultPage = telemetryEventRepository.findAll(spec, pageable);
+        Map<String, Install> installsById = findInstallsOf(resultPage.getContent());
         List<AdminEventItem> items = resultPage.getContent().stream()
-                .map(this::toAdminEventItem)
+                .map(event -> toAdminEventItem(event, installsById.get(event.getInstallId())))
                 .toList();
 
         return PagedResponse.from(resultPage, items);
@@ -228,6 +248,13 @@ public class AdminService {
                     .add(AdminSessionItem.from(session));
         }
 
+        Map<Long, List<AdminInstallSummary>> installsByUserId = new HashMap<>();
+
+        for (Install install : installRepository.findByUserIdInOrderByLastSeenAtDescIdDesc(userIds)) {
+            installsByUserId.computeIfAbsent(install.getUserId(), ignored -> new ArrayList<>())
+                    .add(AdminInstallSummary.from(install));
+        }
+
         List<AdminUserItem> items = new ArrayList<>(users.size());
 
         for (User user : users) {
@@ -245,10 +272,53 @@ public class AdminService {
                     user.getLastSeenAt(),
                     lastSyncAt,
                     syncedSectionsCount,
-                    sessions));
+                    sessions,
+                    installsByUserId.getOrDefault(user.getId(), List.of())));
         }
 
         return PagedResponse.from(userPage, items);
+    }
+
+    @Transactional(readOnly = true)
+    public PagedResponse<AdminInstallItem> getInstalls(InstallStatus status, int page, int size) {
+        int clampedPage = Math.max(page, 0);
+        int clampedSize = Math.clamp(size, 1, MAX_PAGE_SIZE);
+
+        Page<Install> installPage = installRepository.findPage(
+                status != InstallStatus.CONFIRMED,
+                status != InstallStatus.UNCONFIRMED,
+                PageRequest.of(clampedPage, clampedSize));
+        List<AdminInstallItem> items = installPage.getContent().stream()
+                .map(AdminInstallItem::from)
+                .toList();
+
+        return PagedResponse.from(installPage, items);
+    }
+
+    @Transactional(readOnly = true)
+    public AdminInstallDetailResponse getInstall(String installId) {
+        return installRepository.findByInstallId(installId)
+                .map(this::toInstallDetail)
+                .orElseThrow(() -> new InstallNotFoundException(installId));
+    }
+
+    @Transactional
+    public AdminInstallDetailResponse updateInstall(String installId, AdminInstallUpdateRequest request) {
+        Install install = installRepository.findForUpdateByInstallId(installId)
+                .orElseThrow(() -> new InstallNotFoundException(installId));
+
+        install.updateLabel(request.label());
+
+        if (request.confirmed()) {
+            install.confirm(clock.instant());
+        } else {
+            install.unconfirm();
+        }
+
+        installRepository.save(install);
+        log.info("admin_install_updated install_id={} confirmed={}", installId, install.isConfirmed());
+
+        return toInstallDetail(install);
     }
 
     @Transactional
@@ -269,7 +339,8 @@ public class AdminService {
             String outcome,
             String target,
             String appVersion,
-            String deviceType) {
+            String deviceType,
+            String installId) {
         return (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
             predicates.add(cb.greaterThanOrEqualTo(root.get(FIELD_CREATED_AT), since));
@@ -297,6 +368,10 @@ public class AdminService {
                 predicates.add(cb.equal(
                         root.get(FIELD_DEVICE_TYPE),
                         deviceType.trim().toLowerCase(Locale.ROOT)));
+            }
+
+            if (hasText(installId)) {
+                predicates.add(cb.equal(root.get(FIELD_INSTALL_ID), installId.trim()));
             }
 
             return cb.and(predicates.toArray(Predicate[]::new));
@@ -436,7 +511,36 @@ public class AdminService {
         return items;
     }
 
-    private AdminEventItem toAdminEventItem(TelemetryEvent event) {
+    private AdminInstallDetailResponse toInstallDetail(Install install) {
+        String userEmail = install.getUserId() == null
+                ? null
+                : userRepository.findById(install.getUserId()).map(User::getEmail).orElse(null);
+        List<Install> sameDevice = install.getAndroidId() == null
+                ? List.of()
+                : installRepository.findByAndroidIdAndInstallIdNotOrderByLastSeenAtDescIdDesc(
+                        install.getAndroidId(),
+                        install.getInstallId());
+
+        return new AdminInstallDetailResponse(
+                AdminInstallItem.from(install),
+                install.getDeviceName(),
+                install.getAndroidId(),
+                install.getLastIp(),
+                userEmail,
+                parseMeta(install.getInfo()),
+                sameDevice.stream().map(AdminInstallSummary::from).toList());
+    }
+
+    private Map<String, Install> findInstallsOf(List<TelemetryEvent> events) {
+        Set<String> installIds = events.stream()
+                .map(TelemetryEvent::getInstallId)
+                .collect(Collectors.toSet());
+
+        return installRepository.findByInstallIdIn(installIds).stream()
+                .collect(Collectors.toMap(Install::getInstallId, Function.identity()));
+    }
+
+    private AdminEventItem toAdminEventItem(TelemetryEvent event, Install install) {
         return new AdminEventItem(
                 event.getId(),
                 event.getCreatedAt(),
@@ -446,6 +550,8 @@ public class AdminService {
                 event.getAppVersion(),
                 event.getDeviceType(),
                 event.getInstallId(),
+                install != null ? install.displayName() : null,
+                install != null && install.isConfirmed(),
                 event.getUserId(),
                 parseMeta(event.getMeta()));
     }

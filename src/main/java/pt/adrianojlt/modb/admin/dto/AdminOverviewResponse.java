@@ -8,6 +8,7 @@ public record AdminOverviewResponse(
         long activeInstallsPeriod,
         long totalUsers,
         long syncedUsers,
+        long unconfirmedInstalls,
         DeviceBreakdownResponse deviceBreakdown,
         List<VersionBreakdownItem> versionBreakdown,
         List<VodHealthItem> vodHealth,

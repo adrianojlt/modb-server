@@ -4,13 +4,20 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import jakarta.validation.Valid;
 import pt.adrianojlt.modb.admin.dto.AdminEventItem;
+import pt.adrianojlt.modb.admin.dto.AdminInstallDetailResponse;
+import pt.adrianojlt.modb.admin.dto.AdminInstallItem;
+import pt.adrianojlt.modb.admin.dto.AdminInstallUpdateRequest;
 import pt.adrianojlt.modb.admin.dto.AdminOverviewResponse;
 import pt.adrianojlt.modb.admin.dto.AdminUserItem;
+import pt.adrianojlt.modb.admin.dto.InstallStatus;
 import pt.adrianojlt.modb.admin.dto.PagedResponse;
 import pt.adrianojlt.modb.admin.service.AdminService;
 
@@ -26,8 +33,9 @@ public class AdminController {
 
     @GetMapping("/overview")
     public ResponseEntity<AdminOverviewResponse> getOverview(
-            @RequestParam(defaultValue = "7") int days) {
-        return ResponseEntity.ok(adminService.getOverview(days));
+            @RequestParam(defaultValue = "7") int days,
+            @RequestParam(defaultValue = "true") boolean confirmedOnly) {
+        return ResponseEntity.ok(adminService.getOverview(days, confirmedOnly));
     }
 
     @GetMapping("/events")
@@ -37,6 +45,7 @@ public class AdminController {
             @RequestParam(required = false) String target,
             @RequestParam(required = false) String appVersion,
             @RequestParam(required = false) String deviceType,
+            @RequestParam(required = false) String installId,
             @RequestParam(defaultValue = "7") int days,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "50") int size) {
@@ -46,6 +55,7 @@ public class AdminController {
                 target,
                 appVersion,
                 deviceType,
+                installId,
                 days,
                 page,
                 size);
@@ -58,6 +68,26 @@ public class AdminController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "50") int size) {
         return ResponseEntity.ok(adminService.getUsers(page, size));
+    }
+
+    @GetMapping("/installs")
+    public ResponseEntity<PagedResponse<AdminInstallItem>> getInstalls(
+            @RequestParam(defaultValue = "all") String status,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "50") int size) {
+        return ResponseEntity.ok(adminService.getInstalls(InstallStatus.fromValue(status), page, size));
+    }
+
+    @GetMapping("/installs/{installId}")
+    public ResponseEntity<AdminInstallDetailResponse> getInstall(@PathVariable String installId) {
+        return ResponseEntity.ok(adminService.getInstall(installId));
+    }
+
+    @PutMapping("/installs/{installId}")
+    public ResponseEntity<AdminInstallDetailResponse> updateInstall(
+            @PathVariable String installId,
+            @Valid @RequestBody AdminInstallUpdateRequest request) {
+        return ResponseEntity.ok(adminService.updateInstall(installId, request));
     }
 
     @DeleteMapping("/sessions/{sessionId}")

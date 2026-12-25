@@ -13,6 +13,8 @@ public record AdminEventItem(
         String appVersion,
         String deviceType,
         String installId,
+        String installName,
+        boolean installConfirmed,
         Long userId,
         JsonNode meta) {
 }

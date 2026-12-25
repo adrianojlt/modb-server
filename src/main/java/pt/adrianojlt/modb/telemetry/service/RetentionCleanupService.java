@@ -13,6 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import pt.adrianojlt.modb.auth.repository.AuthExchangeCodeRepository;
 import pt.adrianojlt.modb.auth.repository.DeviceCodeRepository;
+import pt.adrianojlt.modb.telemetry.repository.InstallRepository;
 import pt.adrianojlt.modb.telemetry.repository.TelemetryEventRepository;
 
 @Service
@@ -24,18 +25,21 @@ public class RetentionCleanupService {
 
     private final Clock clock;
     private final int retentionDays;
+    private final InstallRepository installRepository;
     private final DeviceCodeRepository deviceCodeRepository;
     private final TelemetryEventRepository telemetryEventRepository;
     private final AuthExchangeCodeRepository authExchangeCodeRepository;
 
     public RetentionCleanupService(
             Clock clock,
+            InstallRepository installRepository,
             DeviceCodeRepository deviceCodeRepository,
             TelemetryEventRepository telemetryEventRepository,
             AuthExchangeCodeRepository authExchangeCodeRepository,
             @Value("${app.telemetry.retention-days:90}") int retentionDays) {
         this.clock = clock;
         this.retentionDays = retentionDays;
+        this.installRepository = installRepository;
         this.deviceCodeRepository = deviceCodeRepository;
         this.telemetryEventRepository = telemetryEventRepository;
         this.authExchangeCodeRepository = authExchangeCodeRepository;
@@ -52,24 +56,28 @@ public class RetentionCleanupService {
         Instant telemetryCutoff = now.minus(retentionDays, ChronoUnit.DAYS);
 
         int deletedTelemetryEvents = telemetryEventRepository.deleteOlderThan(telemetryCutoff);
+        int deletedInstalls = installRepository.deleteUnconfirmedNotSeenSince(telemetryCutoff);
         int deletedDeviceCodes = deviceCodeRepository.deleteExpiredBefore(now);
         int deletedExchangeCodes = authExchangeCodeRepository.deleteExpiredBefore(now);
 
         log.info(
-                "retention_cleanup_completed telemetry_deleted={} device_codes_deleted={} exchange_codes_deleted={} retention_days={}",
+                "retention_cleanup_completed telemetry_deleted={} installs_deleted={} device_codes_deleted={} exchange_codes_deleted={} retention_days={}",
                 deletedTelemetryEvents,
+                deletedInstalls,
                 deletedDeviceCodes,
                 deletedExchangeCodes,
                 retentionDays);
 
         return new CleanupResult(
                 deletedTelemetryEvents,
+                deletedInstalls,
                 deletedDeviceCodes,
                 deletedExchangeCodes);
     }
 
     public record CleanupResult(
             int deletedTelemetryEvents,
+            int deletedInstalls,
             int deletedDeviceCodes,
             int deletedExchangeCodes) {
     }

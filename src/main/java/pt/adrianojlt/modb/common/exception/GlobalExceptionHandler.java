@@ -91,6 +91,20 @@ public class GlobalExceptionHandler {
         return buildError(HttpStatus.NOT_FOUND, ex.getMessage(), request);
     }
 
+    @ExceptionHandler(InstallNotFoundException.class)
+    public ResponseEntity<ErrorResponse> handleInstallNotFound(
+            InstallNotFoundException ex,
+            HttpServletRequest request) {
+        return buildError(HttpStatus.NOT_FOUND, ex.getMessage(), request);
+    }
+
+    @ExceptionHandler(InvalidInstallStatusException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidInstallStatus(
+            InvalidInstallStatusException ex,
+            HttpServletRequest request) {
+        return buildError(HttpStatus.BAD_REQUEST, ex.getMessage(), request);
+    }
+
     @ExceptionHandler(DeviceCodeNotFoundException.class)
     public ResponseEntity<ErrorResponse> handleDeviceCodeNotFound(
             DeviceCodeNotFoundException ex,
