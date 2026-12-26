@@ -70,6 +70,7 @@ public class AdminService {
     private static final int MAX_TV_HEALTH_ITEMS = 50;
     private static final char LIKE_ESCAPE_CHAR = '\\';
     private static final String UNKNOWN_VERSION = "unknown";
+    private static final String DEBUG_VERSION_SUFFIX = "-debug";
     private static final String FIELD_ID = "id";
     private static final String FIELD_TARGET = "target";
     private static final String FIELD_OUTCOME = "outcome";
@@ -131,6 +132,10 @@ public class AdminService {
         Map<LocalDate, DailyAccumulator> dailyByDate = initDailyBuckets(now, days);
 
         for (TelemetryEvent event : periodEvents) {
+            if (isDebugBuild(event)) {
+                continue;
+            }
+
             String installId = event.getInstallId();
 
             if (!event.getCreatedAt().isBefore(last24h)) {
@@ -594,6 +599,10 @@ public class AdminService {
 
         String text = field.asText().trim();
         return text.isEmpty() ? null : text;
+    }
+
+    private boolean isDebugBuild(TelemetryEvent event) {
+        return normalizeVersion(event.getAppVersion()).endsWith(DEBUG_VERSION_SUFFIX);
     }
 
     private String normalizeVersion(String appVersion) {

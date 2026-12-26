@@ -324,6 +324,31 @@ class InstallIntegrationTest {
     }
 
     @Test
+    void overviewIgnoresDebugBuildsButEventsKeepThem() throws Exception {
+        ingest(event("vod_play_ok", "release", "{}"));
+        ingest(event("vod_play_ok", "debug", "{}", "1.120-debug"));
+        updateInstall("debug", "{\"label\":null,\"confirmed\":true}").andExpect(status().isOk());
+
+        performAsAdmin(get(ADMIN_OVERVIEW_ENDPOINT))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.activeInstallsPeriod").value(0))
+                .andExpect(jsonPath("$.vodHealth").isEmpty());
+
+        performAsAdmin(get(ADMIN_OVERVIEW_ENDPOINT).param("confirmedOnly", "false"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.activeInstalls24h").value(1))
+                .andExpect(jsonPath("$.activeInstallsPeriod").value(1))
+                .andExpect(jsonPath("$.deviceBreakdown.phone").value(1))
+                .andExpect(jsonPath("$.versionBreakdown[*].appVersion", contains("1.120")))
+                .andExpect(jsonPath("$.vodHealth[0].total").value(1))
+                .andExpect(jsonPath("$.dailyActivity[6].totalEvents").value(1));
+
+        performAsAdmin(get("/api/admin/events"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(2));
+    }
+
+    @Test
     void installDetailShowsOtherInstallsOfTheSameDevice() throws Exception {
         Instant now = Instant.now();
         createUserAndLogin("viewer@example.com", UserRole.USER);
@@ -576,11 +601,19 @@ class InstallIntegrationTest {
     }
 
     private String event(String eventType, String installId, String meta) throws Exception {
+        return event(eventType, installId, meta, "1.120");
+    }
+
+    private String event(
+            String eventType,
+            String installId,
+            String meta,
+            String appVersion) throws Exception {
         Map<String, Object> event = new HashMap<>();
         event.put("eventType", eventType);
         event.put("outcome", eventType.startsWith("vod") ? "ok" : "info");
         event.put("target", "app");
-        event.put("appVersion", "1.120");
+        event.put("appVersion", appVersion);
         event.put("deviceType", "phone");
         event.put("installId", installId);
         event.put("meta", objectMapper.readTree(meta));
