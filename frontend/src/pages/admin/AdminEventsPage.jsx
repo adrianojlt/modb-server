@@ -57,6 +57,69 @@ function normalizeDays(rawDays) {
   return String(Math.min(90, Math.max(1, parsed)))
 }
 
+const IMDB_ID_PATTERN = /^tt\d+$/
+
+function DeviceIcon({ deviceType }) {
+  const label = formatDeviceType(deviceType)
+
+  if (deviceType !== 'tv' && deviceType !== 'phone') {
+    return <span title={label}>-</span>
+  }
+
+  return (
+    <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" role="img" aria-label={label}>
+      <title>{label}</title>
+      {deviceType === 'tv' ? (
+        <>
+          <rect x="3" y="4" width="18" height="13" rx="2" stroke="currentColor" strokeWidth="2" />
+          <path d="M8 21h8M12 17v4" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+        </>
+      ) : (
+        <>
+          <rect x="7" y="3" width="10" height="18" rx="2" stroke="currentColor" strokeWidth="2" />
+          <path d="M11 17.5h2" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+        </>
+      )}
+    </svg>
+  )
+}
+
+// `meta` comes from a public endpoint, so any field can have any JSON type.
+function getMetaText(meta, key) {
+  const value = meta?.[key]
+  return typeof value === 'string' ? value.trim() : ''
+}
+
+/** The TV channel, or the movie or series: its title when the app sends one, otherwise its IMDb id. */
+function EventContent({ eventType, meta }) {
+  if (eventType.startsWith('tv_play_')) {
+    return getMetaText(meta, 'channelName') || '-'
+  }
+  if (!eventType.startsWith('vod_play_')) {
+    return '-'
+  }
+
+  const imdbId = getMetaText(meta, 'imdbId')
+  const name = getMetaText(meta, 'title') || imdbId
+  if (!IMDB_ID_PATTERN.test(imdbId)) {
+    return name || '-'
+  }
+
+  return (
+    <a
+      href={`https://www.imdb.com/title/${imdbId}/`}
+      target="_blank"
+      rel="noreferrer"
+      title={name}
+      // The row has its own click action.
+      onClick={(event) => event.stopPropagation()}
+      className="hover:text-accent hover:underline"
+    >
+      {name}
+    </a>
+  )
+}
+
 export default function AdminEventsPage() {
   const [searchParams, setSearchParams] = useSearchParams()
 
@@ -430,7 +493,7 @@ export default function AdminEventsPage() {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[820px] border-collapse text-left text-xs">
+            <table className="w-full min-w-[920px] border-collapse text-left text-xs">
               <thead>
                 <tr className="border-b border-border bg-canvas/50 text-[11px] font-semibold uppercase tracking-wider text-text-subtle">
                   <th className="w-8 px-3 py-3" aria-label="Expandir" />
@@ -438,6 +501,7 @@ export default function AdminEventsPage() {
                   <th className="px-3 py-3">Evento</th>
                   <th className="px-3 py-3">Estado</th>
                   <th className="px-3 py-3">Alvo</th>
+                  <th className="px-3 py-3">Canal / Título</th>
                   <th className="px-3 py-3">Dispositivo</th>
                   <th className="px-3 py-3">Versão</th>
                   <th className="px-3 py-3">Utilizador / Instalação</th>
@@ -490,8 +554,11 @@ export default function AdminEventsPage() {
                         <td className="max-w-[200px] truncate px-3 py-3 font-mono text-text">
                           {item.target || '-'}
                         </td>
+                        <td className="max-w-[200px] truncate px-3 py-3 text-text">
+                          <EventContent eventType={item.eventType} meta={item.meta} />
+                        </td>
                         <td className="whitespace-nowrap px-3 py-3 text-text-muted">
-                          {formatDeviceType(item.deviceType)}
+                          <DeviceIcon deviceType={item.deviceType} />
                         </td>
                         <td className="whitespace-nowrap px-3 py-3 font-mono text-text-muted">
                           {item.appVersion || '-'}
@@ -519,7 +586,7 @@ export default function AdminEventsPage() {
 
                       {isExpanded && (
                         <tr className="bg-canvas/70">
-                          <td colSpan={8} className="px-4 py-4 sm:px-6">
+                          <td colSpan={9} className="px-4 py-4 sm:px-6">
                             <div className="space-y-4">
                               <div className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-2 lg:grid-cols-4">
                                 <div>
