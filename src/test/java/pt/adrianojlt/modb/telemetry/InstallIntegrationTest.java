@@ -324,7 +324,7 @@ class InstallIntegrationTest {
     }
 
     @Test
-    void overviewIgnoresDebugBuildsButEventsKeepThem() throws Exception {
+    void overviewIgnoresDebugBuilds() throws Exception {
         ingest(event("vod_play_ok", "release", "{}"));
         ingest(event("vod_play_ok", "debug", "{}", "1.120-debug"));
         updateInstall("debug", "{\"label\":null,\"confirmed\":true}").andExpect(status().isOk());
@@ -342,10 +342,30 @@ class InstallIntegrationTest {
                 .andExpect(jsonPath("$.versionBreakdown[*].appVersion", contains("1.120")))
                 .andExpect(jsonPath("$.vodHealth[0].total").value(1))
                 .andExpect(jsonPath("$.dailyActivity[6].totalEvents").value(1));
+    }
 
-        performAsAdmin(get("/api/admin/events"))
+    @Test
+    void eventListHidesDebugBuildsUnlessAskedFor() throws Exception {
+        ingest(event("vod_play_ok", "no-version", "{}", null));
+        ingest(event("vod_play_ok", "release", "{}"));
+        ingest(event("vod_play_ok", "debug", "{}", "1.120-debug"));
+
+        performAsAdmin(get(ADMIN_EVENTS_ENDPOINT))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.totalElements").value(2));
+                .andExpect(jsonPath("$.totalElements").value(2))
+                .andExpect(jsonPath("$.items[*].installId", contains("release", "no-version")));
+
+        performAsAdmin(get(ADMIN_EVENTS_ENDPOINT).param("includeDebug", "true"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[*].installId", contains("debug", "release", "no-version")));
+
+        performAsAdmin(get(ADMIN_EVENTS_ENDPOINT).param("installId", "debug"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[*].installId", contains("debug")));
+
+        performAsAdmin(get(ADMIN_EVENTS_ENDPOINT).param("appVersion", "1.120-debug"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[*].installId", contains("debug")));
     }
 
     @Test

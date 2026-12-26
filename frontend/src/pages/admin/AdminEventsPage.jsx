@@ -129,6 +129,9 @@ export default function AdminEventsPage() {
   const appVersion = searchParams.get('appVersion') || ''
   const deviceType = searchParams.get('deviceType') || ''
   const installId = searchParams.get('installId') || ''
+  const includeDebug = searchParams.get('includeDebug') === 'true'
+  // The API always returns debug events when filtering by install or version.
+  const debugAlwaysShown = Boolean(installId || appVersion)
   const days = normalizeDays(searchParams.get('days'))
   const page = parsePositiveInt(searchParams.get('page'), 0)
 
@@ -185,11 +188,12 @@ export default function AdminEventsPage() {
     if (appVersion) params.set('appVersion', appVersion)
     if (deviceType) params.set('deviceType', deviceType)
     if (installId) params.set('installId', installId)
+    if (includeDebug) params.set('includeDebug', 'true')
     params.set('days', days)
     params.set('page', String(page))
     params.set('size', String(PAGE_SIZE))
     return params.toString()
-  }, [eventType, outcome, target, appVersion, deviceType, installId, days, page])
+  }, [eventType, outcome, target, appVersion, deviceType, installId, includeDebug, days, page])
 
   useEffect(() => {
     let cancelled = false
@@ -267,6 +271,7 @@ export default function AdminEventsPage() {
       appVersion ||
       deviceType ||
       installId ||
+      includeDebug ||
       days !== DEFAULT_DAYS,
   )
 
@@ -448,6 +453,21 @@ export default function AdminEventsPage() {
               </option>
             ))}
           </select>
+        </label>
+
+        <label
+          className={`inline-flex items-center gap-2 justify-self-start text-xs text-text-muted sm:col-span-2 lg:col-span-6 ${
+            debugAlwaysShown ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'
+          }`}
+        >
+          <input
+            type="checkbox"
+            checked={includeDebug || debugAlwaysShown}
+            disabled={debugAlwaysShown}
+            onChange={(event) => updateFilter('includeDebug', event.target.checked ? 'true' : '')}
+            className="h-4 w-4 accent-accent"
+          />
+          <span>Mostrar eventos da versão debug</span>
         </label>
 
         {installId && (

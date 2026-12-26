@@ -188,6 +188,7 @@ public class AdminService {
             String appVersion,
             String deviceType,
             String installId,
+            boolean includeDebug,
             int requestedDays,
             int page,
             int size) {
@@ -203,7 +204,8 @@ public class AdminService {
                 target,
                 appVersion,
                 deviceType,
-                installId);
+                installId,
+                includeDebug);
         PageRequest pageable = PageRequest.of(
                 clampedPage,
                 clampedSize,
@@ -345,7 +347,8 @@ public class AdminService {
             String target,
             String appVersion,
             String deviceType,
-            String installId) {
+            String installId,
+            boolean includeDebug) {
         return (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
             predicates.add(cb.greaterThanOrEqualTo(root.get(FIELD_CREATED_AT), since));
@@ -377,6 +380,13 @@ public class AdminService {
 
             if (hasText(installId)) {
                 predicates.add(cb.equal(root.get(FIELD_INSTALL_ID), installId.trim()));
+            }
+
+            // Asking for one install or version is explicit enough to show its debug events.
+            if (!includeDebug && !hasText(installId) && !hasText(appVersion)) {
+                predicates.add(cb.or(
+                        cb.isNull(root.get(FIELD_APP_VERSION)),
+                        cb.notLike(root.get(FIELD_APP_VERSION), "%" + DEBUG_VERSION_SUFFIX)));
             }
 
             return cb.and(predicates.toArray(Predicate[]::new));

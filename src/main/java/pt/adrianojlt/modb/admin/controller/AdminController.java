@@ -46,6 +46,7 @@ public class AdminController {
             @RequestParam(required = false) String appVersion,
             @RequestParam(required = false) String deviceType,
             @RequestParam(required = false) String installId,
+            @RequestParam(defaultValue = "false") boolean includeDebug,
             @RequestParam(defaultValue = "7") int days,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "50") int size) {
@@ -56,6 +57,7 @@ public class AdminController {
                 appVersion,
                 deviceType,
                 installId,
+                includeDebug,
                 days,
                 page,
                 size);
