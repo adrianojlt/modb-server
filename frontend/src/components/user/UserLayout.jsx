@@ -2,7 +2,7 @@ import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext.jsx'
 
 const NAV_ITEMS = [
-  { to: '/favorites', label: 'Favoritos' },
+  { to: '/library', label: 'Biblioteca' },
   { to: '/search', label: 'Pesquisar' },
   { to: '/link', label: 'Ligar TV' },
 ]

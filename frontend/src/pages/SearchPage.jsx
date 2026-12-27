@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { apiClient } from '../api/client.js'
-import { addFavorite } from '../api/favorites.js'
 import Spinner from '../components/Spinner.jsx'
-import TitleCard from '../components/user/TitleCard.jsx'
-import { formatTitleName } from '../utils/titles.js'
+import LibraryActions from '../components/user/LibraryActions.jsx'
+import TitleGrid from '../components/user/TitleGrid.jsx'
+import { useFocusFallback } from '../hooks/useFocusFallback.js'
+import { useLibrary } from '../hooks/useLibrary.js'
+import { mapTitlesError } from '../utils/titles.js'
 
 const MAX_QUERY_LENGTH = 100
 const MAX_PAGE = 500
@@ -44,27 +46,10 @@ function getResultsMessage(items, page, totalPages, query) {
   return page > 1 ? 'Esta página não tem resultados.' : `Sem resultados para "${query}".`
 }
 
-function mapTitlesError(error, fallback) {
-  switch (error?.status) {
-    case 429:
-      return 'Demasiadas pesquisas. Aguarda um momento e tenta novamente.'
-    case 502:
-      return 'A pesquisa não está disponível agora. Tenta novamente mais tarde.'
-    case 503:
-      return 'A pesquisa não está configurada no servidor.'
-    default:
-      return fallback
-  }
-}
-
-function getAddError(error) {
-  return error?.status === 400
-    ? 'Este título não pode ser adicionado aos favoritos.'
-    : `Não foi possível adicionar aos favoritos. ${mapTitlesError(error, 'Tenta novamente.')}`
-}
-
 export default function SearchPage() {
   const resultsRef = useRef(null)
+  const library = useLibrary()
+  const focusProps = useFocusFallback(resultsRef)
   const [searchParams, setSearchParams] = useSearchParams()
   const query = (searchParams.get('q') ?? '').trim()
   const type = parseType(searchParams.get('type'))
@@ -77,11 +62,6 @@ export default function SearchPage() {
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(canSearch)
   const [errorMessage, setErrorMessage] = useState('')
-
-  // By search result: { saving: true }, { errorMessage } or { imdbId }.
-  const [additions, setAdditions] = useState({})
-  const [favoriteIds, setFavoriteIds] = useState(() => new Set())
-  const [announcement, setAnnouncement] = useState('')
 
   useEffect(() => {
     setText(query)
@@ -163,38 +143,15 @@ export default function SearchPage() {
     openSearch(query, type, nextPage)
   }
 
-  const setAddition = (key, addition) => {
-    setAdditions((current) => ({ ...current, [key]: addition }))
-  }
-
-  const handleAdd = async (item, key) => {
-    setAnnouncement('')
-    setAddition(key, { saving: true })
-    try {
-      const { imdbId, items: favorites } = await addFavorite(item)
-      if (!imdbId) {
-        setAddition(key, {
-          errorMessage: 'Este título não pode ser adicionado aos favoritos, porque não tem ID do IMDb.',
-        })
-        return
-      }
-      setFavoriteIds(new Set(favorites.map((favorite) => favorite.id)))
-      setAddition(key, { imdbId })
-      setAnnouncement(`${item.title} está nos favoritos.`)
-    } catch (error) {
-      setAddition(key, { errorMessage: getAddError(error) })
-    }
-  }
-
   const items = data?.items ?? []
   const totalPages = Math.min(data?.totalPages ?? 0, MAX_PAGE)
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" {...focusProps}>
       <div>
         <h1 className="text-2xl font-bold tracking-tight text-text">Pesquisar</h1>
         <p className="mt-1 text-sm text-text-muted">
-          Procura filmes e séries e adiciona-os aos favoritos da aplicação MoDb.
+          Procura filmes e séries e adiciona-os aos favoritos e às listas da aplicação MoDb.
         </p>
       </div>
 
@@ -260,10 +217,6 @@ export default function SearchPage() {
         </div>
       </div>
 
-      <p role="status" className="sr-only">
-        {announcement}
-      </p>
-
       <section
         ref={resultsRef}
         tabIndex={-1}
@@ -297,43 +250,7 @@ export default function SearchPage() {
           </div>
         )}
 
-        {items.length > 0 && (
-          <ul className="grid gap-3 sm:grid-cols-2">
-            {items.map((item) => {
-              const key = `${item.type}-${item.tmdbId}`
-              const addition = additions[key]
-              const isFavorite = favoriteIds.has(addition?.imdbId)
-              const label = isFavorite
-                ? 'Nos favoritos'
-                : addition?.saving
-                  ? 'A adicionar...'
-                  : 'Adicionar aos favoritos'
-              const inactive = isFavorite || Boolean(addition?.saving)
-
-              return (
-                <TitleCard key={key} item={item} errorMessage={addition?.errorMessage}>
-                  <button
-                    type="button"
-                    aria-disabled={inactive}
-                    aria-label={`${label}: ${formatTitleName(item)}`}
-                    onClick={() => {
-                      if (!inactive) {
-                        handleAdd(item, key)
-                      }
-                    }}
-                    className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
-                      isFavorite
-                        ? 'cursor-default border-success/30 bg-success/10 text-success'
-                        : 'cursor-pointer border-border bg-canvas text-text hover:border-border-strong aria-disabled:cursor-not-allowed aria-disabled:opacity-60'
-                    }`}
-                  >
-                    {label}
-                  </button>
-                </TitleCard>
-              )
-            })}
-          </ul>
-        )}
+        {items.length > 0 && <TitleGrid items={items} library={library} />}
 
         {data && (totalPages > 1 || page > 1) && (
           <nav
@@ -367,6 +284,8 @@ export default function SearchPage() {
       <p className="border-t border-border pt-4 text-xs text-text-subtle">
         Este produto usa a API do TMDB, mas não é apoiado nem certificado pelo TMDB.
       </p>
+
+      <LibraryActions library={library} fallbackRef={resultsRef} />
     </div>
   )
 }

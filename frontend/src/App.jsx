@@ -11,7 +11,7 @@ import AdminInstallsPage from './pages/admin/AdminInstallsPage.jsx'
 import AdminUsersPage from './pages/admin/AdminUsersPage.jsx'
 import AuthCallbackPage from './pages/AuthCallbackPage.jsx'
 import AuthPage from './pages/AuthPage.jsx'
-import FavoritesPage from './pages/FavoritesPage.jsx'
+import LibraryPage from './pages/LibraryPage.jsx'
 import LinkTvPage from './pages/LinkTvPage.jsx'
 import SearchPage from './pages/SearchPage.jsx'
 
@@ -22,8 +22,10 @@ export default function App() {
         <Routes>
           <Route path="/" element={<UserRoute />}>
             <Route element={<UserLayout />}>
-              <Route index element={<Navigate to="/favorites" replace />} />
-              <Route path="favorites" element={<FavoritesPage />} />
+              <Route index element={<Navigate to="/library" replace />} />
+              <Route path="library" element={<LibraryPage />} />
+              {/* Someone can have saved the old address. */}
+              <Route path="favorites" element={<Navigate to="/library" replace />} />
               <Route path="search" element={<SearchPage />} />
             </Route>
           </Route>
