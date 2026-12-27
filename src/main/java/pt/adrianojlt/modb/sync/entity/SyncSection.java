@@ -13,6 +13,7 @@ public enum SyncSection {
     WATCH_HISTORY("watch_history"),
     PROGRESS("progress"),
     WATCHED("watched"),
+    LISTS("lists"),
     SETTINGS("settings");
 
     private static final Map<String, SyncSection> BY_KEY = Arrays.stream(values())

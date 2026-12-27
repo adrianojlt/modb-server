@@ -224,6 +224,7 @@ class SyncIntegrationTest {
                     "watch_history": [{"id": 99, "at": 1700000100000}],
                     "progress": {"movie:99": 1245},
                     "watched": ["movie:10", "tv:20:1:1"],
+                    "lists": {"watch_list": [{"id": "tt1"}], "lists": [{"name": "Terror", "items": []}]},
                     "settings": {"player": "exo"}
                   }
                 }
@@ -253,6 +254,8 @@ class SyncIntegrationTest {
         assertThat(storedSections.size()).isEqualTo(SyncSection.values().length);
         assertThat(storedSections.get("favorites").get("payload")).isEqualTo(objectMapper.readTree("[1,2,3]"));
         assertThat(storedSections.get("progress").get("payload").get("movie:99").asInt()).isEqualTo(1245);
+        assertThat(storedSections.get("lists").get("payload")).isEqualTo(
+                objectMapper.readTree("{\"watch_list\":[{\"id\":\"tt1\"}],\"lists\":[{\"name\":\"Terror\",\"items\":[]}]}"));
         assertThat(storedSections.get("settings").get("updatedAt").asLong())
                 .isEqualTo(bulkSections.get("settings").asLong());
 
