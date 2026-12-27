@@ -80,6 +80,27 @@ public class GlobalExceptionHandler {
         return buildError(HttpStatus.BAD_REQUEST, ex.getMessage(), request);
     }
 
+    @ExceptionHandler(InvalidListNameException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidListName(
+            InvalidListNameException ex,
+            HttpServletRequest request) {
+        return buildError(HttpStatus.BAD_REQUEST, ex.getMessage(), request);
+    }
+
+    @ExceptionHandler(ListNotFoundException.class)
+    public ResponseEntity<ErrorResponse> handleListNotFound(
+            ListNotFoundException ex,
+            HttpServletRequest request) {
+        return buildError(HttpStatus.NOT_FOUND, ex.getMessage(), request);
+    }
+
+    @ExceptionHandler(ListNameTakenException.class)
+    public ResponseEntity<ErrorResponse> handleListNameTaken(
+            ListNameTakenException ex,
+            HttpServletRequest request) {
+        return buildError(HttpStatus.CONFLICT, ex.getMessage(), request);
+    }
+
     @ExceptionHandler(InvalidTelemetryEventException.class)
     public ResponseEntity<ErrorResponse> handleInvalidTelemetryEvent(
             InvalidTelemetryEventException ex,
