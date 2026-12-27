@@ -23,6 +23,11 @@
     color-scheme: dark;
   }
 
+  html {
+    /* Keeps the scrollbar space on short pages, so that the content does not move between pages. */
+    scrollbar-gutter: stable;
+  }
+
   html,
   body {
     background-color: var(--color-canvas);

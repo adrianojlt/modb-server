@@ -143,7 +143,7 @@ export default function LinkTvPage() {
               to={isAdmin ? '/admin' : '/'}
               className="block w-full rounded-xl px-4 py-2.5 text-sm font-medium text-text-muted transition-colors hover:text-text"
             >
-              {isAdmin ? 'Ir para o painel de administração' : 'Voltar à minha conta'}
+              {isAdmin ? 'Ir para o painel de administração' : 'Voltar à minha área'}
             </Link>
           </div>
         </div>
@@ -216,7 +216,7 @@ export default function LinkTvPage() {
             to={isAdmin ? '/admin' : '/'}
             className="text-xs font-medium text-text-muted transition-colors hover:text-text"
           >
-            {isAdmin ? 'Ir para o painel de administração' : 'Voltar à minha conta'}
+            {isAdmin ? 'Ir para o painel de administração' : 'Voltar à minha área'}
           </Link>
         </div>
       </form>

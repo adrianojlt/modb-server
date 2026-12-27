@@ -2,14 +2,14 @@ import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext.jsx'
 
 const NAV_ITEMS = [
-  { to: '/', label: 'Conta', end: true },
-  { to: '/favorites', label: 'Favoritos', end: false },
-  { to: '/search', label: 'Pesquisar', end: false },
+  { to: '/favorites', label: 'Favoritos' },
+  { to: '/search', label: 'Pesquisar' },
+  { to: '/link', label: 'Ligar TV' },
 ]
 
 export default function UserLayout() {
   const navigate = useNavigate()
-  const { isAdmin, logout } = useAuth()
+  const { user, isAdmin, logout } = useAuth()
 
   const handleLogout = () => {
     // Leaves the page in the same update that clears the session, so that UserRoute does not add a returnTo.
@@ -33,16 +33,15 @@ export default function UserLayout() {
           </Link>
 
           <nav
-            className="order-last flex w-full items-center gap-1 sm:order-none sm:w-auto"
+            className="order-last flex w-full items-center gap-1 md:order-none md:w-auto"
             aria-label="Navegação da área pessoal"
           >
             {NAV_ITEMS.map((item) => (
               <NavLink
                 key={item.to}
                 to={item.to}
-                end={item.end}
                 className={({ isActive }) =>
-                  `flex-1 rounded-lg px-3 py-2 text-center text-sm font-medium transition-colors sm:flex-none ${
+                  `flex-1 rounded-lg px-3 py-2 text-center text-sm font-medium transition-colors md:flex-none ${
                     isActive
                       ? 'bg-accent/15 text-accent border border-accent/25'
                       : 'text-text-muted border border-transparent hover:bg-surface-elevated hover:text-text'
@@ -54,11 +53,18 @@ export default function UserLayout() {
             ))}
           </nav>
 
-          <div className="ml-auto flex items-center gap-2">
+          <div className="flex min-w-0 flex-1 items-center justify-end gap-2">
+            {/* On a phone, the admin link leaves no room for the name. */}
+            <span
+              title={user?.email}
+              className={`min-w-0 truncate text-xs text-text-muted ${isAdmin ? 'hidden sm:block' : ''}`}
+            >
+              {user?.displayName || user?.email}
+            </span>
             {isAdmin && (
               <Link
                 to="/admin"
-                className="rounded-lg border border-border bg-canvas px-2.5 py-1.5 text-xs font-medium text-text transition-colors hover:border-border-strong"
+                className="shrink-0 rounded-lg border border-border bg-canvas px-2.5 py-1.5 text-xs font-medium text-text transition-colors hover:border-border-strong"
               >
                 Administração
               </Link>
@@ -66,7 +72,7 @@ export default function UserLayout() {
             <button
               type="button"
               onClick={handleLogout}
-              className="cursor-pointer rounded-lg border border-border px-2.5 py-1.5 text-xs font-medium text-text-muted transition-colors hover:border-border-strong hover:text-text"
+              className="shrink-0 cursor-pointer rounded-lg border border-border px-2.5 py-1.5 text-xs font-medium text-text-muted transition-colors hover:border-border-strong hover:text-text"
             >
               Terminar sessão
             </button>

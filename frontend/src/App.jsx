@@ -12,7 +12,6 @@ import AdminUsersPage from './pages/admin/AdminUsersPage.jsx'
 import AuthCallbackPage from './pages/AuthCallbackPage.jsx'
 import AuthPage from './pages/AuthPage.jsx'
 import FavoritesPage from './pages/FavoritesPage.jsx'
-import HomePage from './pages/HomePage.jsx'
 import LinkTvPage from './pages/LinkTvPage.jsx'
 import SearchPage from './pages/SearchPage.jsx'
 
@@ -23,7 +22,7 @@ export default function App() {
         <Routes>
           <Route path="/" element={<UserRoute />}>
             <Route element={<UserLayout />}>
-              <Route index element={<HomePage />} />
+              <Route index element={<Navigate to="/favorites" replace />} />
               <Route path="favorites" element={<FavoritesPage />} />
               <Route path="search" element={<SearchPage />} />
             </Route>
