@@ -3,11 +3,21 @@ package pt.adrianojlt.modb.sync;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -16,6 +26,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.ResultActions;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -27,6 +38,8 @@ import pt.adrianojlt.modb.auth.repository.AuthSessionRepository;
 import pt.adrianojlt.modb.auth.repository.DeviceCodeRepository;
 import pt.adrianojlt.modb.auth.repository.UserRepository;
 import pt.adrianojlt.modb.sync.entity.SyncSection;
+import pt.adrianojlt.modb.sync.entity.UserSync;
+import pt.adrianojlt.modb.sync.entity.UserSyncId;
 import pt.adrianojlt.modb.sync.repository.UserSyncRepository;
 import pt.adrianojlt.modb.sync.service.SyncService;
 
@@ -43,6 +56,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class SyncIntegrationTest {
 
     private static final String SYNC_ENDPOINT = "/api/sync";
+    private static final String APP_ITEMS =
+            "[{\"id\":\"tt0000001\",\"title\":\"App\",\"year\":\"1999\",\"type\":\"movie\",\"poster\":null}]";
+    private static final String OTHER_ITEMS =
+            "[{\"id\":\"tt0000003\",\"title\":\"Other\",\"year\":\"1999\",\"type\":\"movie\",\"poster\":null}]";
 
     @Autowired
     private MockMvc mockMvc;
@@ -431,6 +448,217 @@ class SyncIntegrationTest {
                 .andExpect(jsonPath("$.status").value(400));
 
         assertThat(userSyncRepository.count()).isEqualTo(1);
+    }
+
+    @Test
+    void oldBaseVersionIsRefusedUntilTheAppSendsTheNewOne() throws Exception {
+        String token = registerAndGetAccessToken("stale@example.com");
+        long appVersion = writtenAt(putSection(token, "favorites", APP_ITEMS, null));
+
+        changeFavoritesOnTheWeb(token);
+        JsonNode webVersion = storedSection(token, "favorites");
+        Instant lastSeen = lastSeenOf("stale@example.com");
+
+        assertThat(webVersion.get("updatedAt").asLong()).isGreaterThan(appVersion);
+
+        putSection(token, "favorites", OTHER_ITEMS, String.valueOf(appVersion))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.status").value(409))
+                .andExpect(jsonPath("$.message").value("Section favorites has changed since the given version"))
+                .andExpect(jsonPath("$.path").value(SYNC_ENDPOINT + "/favorites"));
+
+        assertThat(storedSection(token, "favorites")).isEqualTo(webVersion);
+        assertThat(lastSeenOf("stale@example.com")).isEqualTo(lastSeen);
+
+        String newBase = webVersion.get("updatedAt").asText();
+        long updatedAt = writtenAt(putSection(token, "favorites", OTHER_ITEMS, newBase));
+
+        assertThat(updatedAt).isGreaterThan(webVersion.get("updatedAt").asLong());
+        assertStored(token, "favorites", OTHER_ITEMS, updatedAt);
+    }
+
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = "null")
+    void withoutBaseVersionTheLastWriteWins(String baseUpdatedAt) throws Exception {
+        String token = registerAndGetAccessToken("old-app@example.com");
+        putSection(token, "favorites", APP_ITEMS, null).andExpect(status().isOk());
+        changeFavoritesOnTheWeb(token);
+
+        long updatedAt = writtenAt(putSection(token, "favorites", OTHER_ITEMS, baseUpdatedAt));
+
+        assertStored(token, "favorites", OTHER_ITEMS, updatedAt);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"0", "1766840000000", "-1"})
+    void anyBaseVersionIsAcceptedWhenTheSectionIsNotStored(String baseUpdatedAt) throws Exception {
+        String token = registerAndGetAccessToken("not-stored@example.com");
+        putSection(token, "settings", "{}", null).andExpect(status().isOk());
+
+        long updatedAt = writtenAt(putSection(token, "favorites", APP_ITEMS, baseUpdatedAt));
+
+        assertStored(token, "favorites", APP_ITEMS, updatedAt);
+    }
+
+    @ParameterizedTest
+    @EnumSource(SyncSection.class)
+    void baseVersionIsCheckedInEverySection(SyncSection section) throws Exception {
+        String token = registerAndGetAccessToken("every-section@example.com");
+        long updatedAt = writtenAt(putSection(token, section.key(), "{\"a\":1}", null));
+
+        for (long wrongBase : List.of(0L, updatedAt - 1, updatedAt + 1)) {
+            putSection(token, section.key(), "{\"a\":2}", String.valueOf(wrongBase))
+                    .andExpect(status().isConflict());
+        }
+
+        assertStored(token, section.key(), "{\"a\":1}", updatedAt);
+
+        putSection(token, section.key(), "{\"a\":2}", String.valueOf(updatedAt))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void baseVersionIsComparedInMilliseconds() throws Exception {
+        String token = registerAndGetAccessToken("millis@example.com");
+        Long userId = userRepository.findByEmailIgnoreCase("millis@example.com").orElseThrow().getId();
+        Instant storedAt = Instant.parse("2026-01-02T03:04:05.678912Z");
+        userSyncRepository.save(new UserSync(new UserSyncId(userId, "favorites"), APP_ITEMS, storedAt));
+
+        String base = storedSection(token, "favorites").get("updatedAt").asText();
+
+        putSection(token, "favorites", OTHER_ITEMS, base).andExpect(status().isOk());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "\"\"",
+            "\" \"",
+            "\"abc\"",
+            "\"BASE\"",
+            "true",
+            "false",
+            "{}",
+            "[]",
+            "[BASE]",
+            "BASE.0",
+            "BASE.5",
+            "1e3",
+            "99999999999999999999"})
+    void baseVersionThatIsNotAnIntegerReturnsBadRequest(String template) throws Exception {
+        String token = registerAndGetAccessToken("not-number@example.com");
+        long updatedAt = writtenAt(putSection(token, "favorites", APP_ITEMS, null));
+
+        putSection(token, "favorites", OTHER_ITEMS, template.replace("BASE", String.valueOf(updatedAt)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400));
+
+        assertStored(token, "favorites", APP_ITEMS, updatedAt);
+    }
+
+    @Test
+    void onlyOneOfTwoSimultaneousWritesWithTheSameBaseVersionIsAccepted() throws Exception {
+        String token = registerAndGetAccessToken("simultaneous@example.com");
+        int rounds = 20;
+        long base = 0L;
+
+        for (int round = 0; round < rounds; round++) {
+            List<String> payloads = List.of("[" + round + ",\"first\"]", "[" + round + ",\"second\"]");
+            List<Integer> statuses = putAtTheSameTime(token, payloads, String.valueOf(base));
+
+            assertThat(statuses).containsExactlyInAnyOrder(200, 409);
+
+            JsonNode stored = storedSection(token, "favorites");
+            String accepted = payloads.get(statuses.indexOf(200));
+
+            assertThat(stored.get("payload")).isEqualTo(objectMapper.readTree(accepted));
+            assertThat(stored.get("updatedAt").asLong()).isGreaterThan(base);
+
+            base = stored.get("updatedAt").asLong();
+        }
+    }
+
+    private List<Integer> putAtTheSameTime(String token, List<String> payloads, String baseUpdatedAt)
+            throws Exception {
+        CyclicBarrier barrier = new CyclicBarrier(payloads.size());
+        List<Future<Integer>> futures = new ArrayList<>();
+        List<Integer> statuses = new ArrayList<>();
+
+        try (ExecutorService executor = Executors.newFixedThreadPool(payloads.size())) {
+            for (String payload : payloads) {
+                futures.add(executor.submit(() -> {
+                    barrier.await();
+                    return putSection(token, "favorites", payload, baseUpdatedAt)
+                            .andReturn()
+                            .getResponse()
+                            .getStatus();
+                }));
+            }
+
+            for (Future<Integer> future : futures) {
+                statuses.add(future.get());
+            }
+        }
+
+        return statuses;
+    }
+
+    /** Leaves {@code baseUpdatedAt} out of the body when it is null, as the old apps do. */
+    private ResultActions putSection(
+            String token,
+            String section,
+            String payload,
+            String baseUpdatedAt) throws Exception {
+        String base = baseUpdatedAt == null ? "" : ",\"baseUpdatedAt\":" + baseUpdatedAt;
+
+        return mockMvc.perform(put(SYNC_ENDPOINT + "/" + section)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"payload\":" + payload + ",\"clientUpdatedAt\":1700000000000" + base + "}"));
+    }
+
+    private long writtenAt(ResultActions result) throws Exception {
+        String body = result.andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        return objectMapper.readTree(body).get("updatedAt").asLong();
+    }
+
+    private void changeFavoritesOnTheWeb(String token) throws Exception {
+        mockMvc.perform(put("/api/favorites/tt0000002")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"Web\",\"year\":\"1999\",\"type\":\"movie\",\"poster\":null}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(2));
+    }
+
+    private JsonNode storedSection(String token, String section) throws Exception {
+        MvcResult result = mockMvc.perform(get(SYNC_ENDPOINT)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        return objectMapper.readTree(result.getResponse().getContentAsString())
+                .get("sections")
+                .get(section);
+    }
+
+    private void assertStored(
+            String token,
+            String section,
+            String payload,
+            long updatedAt) throws Exception {
+        JsonNode stored = storedSection(token, section);
+
+        assertThat(stored.get("payload")).isEqualTo(objectMapper.readTree(payload));
+        assertThat(stored.get("updatedAt").asLong()).isEqualTo(updatedAt);
+    }
+
+    private Instant lastSeenOf(String email) {
+        return userRepository.findByEmailIgnoreCase(email).orElseThrow().getLastSeenAt();
     }
 
     private String buildJsonStringOfExactBytes(int targetBytes) {

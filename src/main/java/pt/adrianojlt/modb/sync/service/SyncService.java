@@ -22,6 +22,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import pt.adrianojlt.modb.auth.entity.User;
 import pt.adrianojlt.modb.auth.repository.UserRepository;
 import pt.adrianojlt.modb.common.exception.InvalidSyncPayloadException;
+import pt.adrianojlt.modb.common.exception.StaleSyncSectionException;
 import pt.adrianojlt.modb.common.exception.UserNotFoundException;
 import pt.adrianojlt.modb.sync.dto.BulkSyncRequest;
 import pt.adrianojlt.modb.sync.dto.BulkSyncResponse;
@@ -83,6 +84,11 @@ public class SyncService {
 
         User user = userRepository.findForUpdateById(userId)
                 .orElseThrow(UserNotFoundException::new);
+
+        if (request.baseUpdatedAt() != null) {
+            requireCurrentVersion(userId, section, request.baseUpdatedAt());
+        }
+
         Instant now = clock.instant().truncatedTo(ChronoUnit.MILLIS);
 
         Instant updatedAt = upsertSection(
@@ -172,6 +178,17 @@ public class SyncService {
                 section,
                 serializedPayload,
                 now);
+    }
+
+    /** Must run with the user locked, so that the version cannot change before the write. */
+    private void requireCurrentVersion(Long userId, SyncSection section, long baseUpdatedAt) {
+        boolean stale = userSyncRepository.findById(new UserSyncId(userId, section.key()))
+                .filter(stored -> stored.getUpdatedAt().toEpochMilli() != baseUpdatedAt)
+                .isPresent();
+
+        if (stale) {
+            throw new StaleSyncSectionException(section.key());
+        }
     }
 
     /**

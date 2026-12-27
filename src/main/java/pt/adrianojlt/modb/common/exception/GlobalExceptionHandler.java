@@ -73,6 +73,13 @@ public class GlobalExceptionHandler {
         return buildError(HttpStatus.BAD_REQUEST, ex.getMessage(), request);
     }
 
+    @ExceptionHandler(StaleSyncSectionException.class)
+    public ResponseEntity<ErrorResponse> handleStaleSyncSection(
+            StaleSyncSectionException ex,
+            HttpServletRequest request) {
+        return buildError(HttpStatus.CONFLICT, ex.getMessage(), request);
+    }
+
     @ExceptionHandler(InvalidFavoriteIdException.class)
     public ResponseEntity<ErrorResponse> handleInvalidFavoriteId(
             InvalidFavoriteIdException ex,
