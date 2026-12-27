@@ -123,7 +123,7 @@ class TitleSearchIntegrationTest {
     }
 
     @Test
-    void searchOfAllTypesKeepsMoviesAndSeriesInOrderWithoutPeople() throws Exception {
+    void searchOfAllTypesKeepsMoviesPeopleAndSeriesInOrder() throws Exception {
         String token = registerAndGetAccessToken("all@example.com");
         TMDB.answer(200, """
                 {
@@ -131,7 +131,8 @@ class TitleSearchIntegrationTest {
                   "results": [
                     {"id": 603, "media_type": "movie", "title": "Matrix", "release_date": "1999-03-31",
                      "poster_path": "/abc.jpg"},
-                    {"id": 6384, "media_type": "person", "name": "Keanu Reeves", "profile_path": "/p.jpg"},
+                    {"id": 6384, "media_type": "person", "name": "Keanu Reeves", "profile_path": "/p.jpg",
+                     "known_for_department": "Acting"},
                     {"id": 70523, "media_type": "tv", "name": "Dark", "first_air_date": "2017-12-01",
                      "poster_path": "/dark.jpg"}
                   ],
@@ -145,9 +146,11 @@ class TitleSearchIntegrationTest {
                 {
                   "items": [
                     {"tmdbId": "603", "type": "movie", "title": "Matrix", "year": "1999",
-                     "poster": "https://image.tmdb.org/t/p/w342/abc.jpg"},
+                     "poster": "https://image.tmdb.org/t/p/w342/abc.jpg", "department": null},
+                    {"tmdbId": "6384", "type": "person", "title": "Keanu Reeves", "year": "",
+                     "poster": "https://image.tmdb.org/t/p/w342/p.jpg", "department": "Acting"},
                     {"tmdbId": "70523", "type": "series", "title": "Dark", "year": "2017",
-                     "poster": "https://image.tmdb.org/t/p/w342/dark.jpg"}
+                     "poster": "https://image.tmdb.org/t/p/w342/dark.jpg", "department": null}
                   ],
                   "page": 2,
                   "totalPages": 4
@@ -199,6 +202,58 @@ class TitleSearchIntegrationTest {
     }
 
     @Test
+    void searchOfPeopleUsesThePersonSearchAndEveryItemIsAPerson() throws Exception {
+        String token = registerAndGetAccessToken("people@example.com");
+        TMDB.answer(200, """
+                {
+                  "results": [
+                    {"id": 525, "name": "Christopher Nolan", "known_for_department": "Directing",
+                     "profile_path": "/n.jpg"},
+                    {"id": 526, "name": "Nulls", "known_for_department": null, "profile_path": null},
+                    {"id": 527, "name": "Nothing else"},
+                    {"id": 528, "name": null}
+                  ],
+                  "total_pages": 1
+                }
+                """);
+
+        JsonNode response = json(search(token, "nolan", "person", "1").andExpect(status().isOk()));
+
+        assertThat(response).isEqualTo(objectMapper.readTree("""
+                {
+                  "items": [
+                    {"tmdbId": "525", "type": "person", "title": "Christopher Nolan", "year": "",
+                     "poster": "https://image.tmdb.org/t/p/w342/n.jpg", "department": "Directing"},
+                    {"tmdbId": "526", "type": "person", "title": "Nulls", "year": "", "poster": null,
+                     "department": null},
+                    {"tmdbId": "527", "type": "person", "title": "Nothing else", "year": "", "poster": null,
+                     "department": null}
+                  ],
+                  "page": 1,
+                  "totalPages": 1
+                }
+                """));
+        assertThat(TMDB.requestedPath()).isEqualTo("/search/person");
+    }
+
+    @Test
+    void departmentIsAlwaysNullForMoviesAndSeries() throws Exception {
+        String token = registerAndGetAccessToken("department@example.com");
+        TMDB.answer(200, """
+                {"results": [
+                  {"id": 1, "media_type": "movie", "title": "A movie", "known_for_department": "Acting"},
+                  {"id": 2, "media_type": "tv", "name": "A series", "known_for_department": "Acting"}
+                ]}
+                """);
+
+        JsonNode response = json(search(token, "a", "all", "1").andExpect(status().isOk()));
+
+        assertThat(response.path("items").findValues("department"))
+                .hasSize(2)
+                .allMatch(JsonNode::isNull);
+    }
+
+    @Test
     void missingAndNullFieldsNeverFailAndResultsWithoutTitleAreLeftOut() throws Exception {
         String token = registerAndGetAccessToken("missing@example.com");
         TMDB.answer(200, """
@@ -224,9 +279,12 @@ class TitleSearchIntegrationTest {
         assertThat(response).isEqualTo(objectMapper.readTree("""
                 {
                   "items": [
-                    {"tmdbId": "1", "type": "movie", "title": "Nothing else", "year": "", "poster": null},
-                    {"tmdbId": "2", "type": "movie", "title": "Nulls", "year": "", "poster": null},
-                    {"tmdbId": "3", "type": "series", "title": "Empty", "year": "", "poster": null}
+                    {"tmdbId": "1", "type": "movie", "title": "Nothing else", "year": "", "poster": null,
+                     "department": null},
+                    {"tmdbId": "2", "type": "movie", "title": "Nulls", "year": "", "poster": null,
+                     "department": null},
+                    {"tmdbId": "3", "type": "series", "title": "Empty", "year": "", "poster": null,
+                     "department": null}
                   ],
                   "page": 1,
                   "totalPages": 0
@@ -365,6 +423,7 @@ class TitleSearchIntegrationTest {
 
         assertBadRequest(get(IMDB_ID_ENDPOINT, "tv", "603"), token);
         assertBadRequest(get(IMDB_ID_ENDPOINT, "all", "603"), token);
+        assertBadRequest(get(IMDB_ID_ENDPOINT, "person", "603"), token);
         assertBadRequest(get(IMDB_ID_ENDPOINT, "movie", "0"), token);
         assertBadRequest(get(IMDB_ID_ENDPOINT, "movie", "-1"), token);
         assertBadRequest(get(IMDB_ID_ENDPOINT, "movie", "abc"), token);

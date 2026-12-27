@@ -3,21 +3,29 @@ package pt.adrianojlt.modb.titles.service;
 import java.util.Arrays;
 import java.util.Optional;
 
-/** Kind of title, with its name in this API and the names TMDB uses for it and for its fields. */
+/** Kind of search result, a title or a person, with its name in this API and its names in TMDB. */
 public enum TitleType {
-    MOVIE("movie", "movie", "title", "release_date"),
-    SERIES("series", "tv", "name", "first_air_date");
+    MOVIE("movie", "movie", "title", "release_date", "poster_path"),
+    SERIES("series", "tv", "name", "first_air_date", "poster_path"),
+    PERSON("person", "person", "name", null, "profile_path");
 
     private final String value;
     private final String tmdbName;
     private final String tmdbTitleField;
     private final String tmdbDateField;
+    private final String tmdbImageField;
 
-    TitleType(String value, String tmdbName, String tmdbTitleField, String tmdbDateField) {
+    TitleType(
+            String value,
+            String tmdbName,
+            String tmdbTitleField,
+            String tmdbDateField,
+            String tmdbImageField) {
         this.value = value;
         this.tmdbName = tmdbName;
         this.tmdbTitleField = tmdbTitleField;
         this.tmdbDateField = tmdbDateField;
+        this.tmdbImageField = tmdbImageField;
     }
 
     public String value() {
@@ -32,8 +40,13 @@ public enum TitleType {
         return tmdbTitleField;
     }
 
-    public String tmdbDateField() {
-        return tmdbDateField;
+    /** Empty for a person, who has no date. */
+    public Optional<String> findTmdbDateField() {
+        return Optional.ofNullable(tmdbDateField);
+    }
+
+    public String tmdbImageField() {
+        return tmdbImageField;
     }
 
     public static Optional<TitleType> findByValue(String value) {

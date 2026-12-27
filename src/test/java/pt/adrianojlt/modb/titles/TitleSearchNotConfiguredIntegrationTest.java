@@ -92,6 +92,17 @@ class TitleSearchNotConfiguredIntegrationTest {
         assertThat(TMDB.requestCount()).isZero();
     }
 
+    @Test
+    void personAnswers503WithoutCallingTmdb() throws Exception {
+        String token = registerAndGetAccessToken("person-no-key@example.com");
+
+        mockMvc.perform(get("/api/people/525").header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.status").value(503));
+
+        assertThat(TMDB.requestCount()).isZero();
+    }
+
     private String registerAndGetAccessToken(String email) throws Exception {
         RegisterRequest request = new RegisterRequest(
                 email,

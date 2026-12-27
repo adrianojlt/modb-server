@@ -46,7 +46,7 @@ public class TitleController {
             @Size(max = 100, message = "q must be at most 100 characters")
             String q,
             @RequestParam(defaultValue = "all")
-            @Pattern(regexp = "all|movie|series", message = "type must be all, movie or series")
+            @Pattern(regexp = "all|movie|series|person", message = "type must be all, movie, series or person")
             String type,
             @RequestParam(defaultValue = "1")
             @Min(value = 1, message = "page must be at least 1")

@@ -5,5 +5,6 @@ public record TitleItem(
         String type,
         String title,
         String year,
-        String poster) {
+        String poster,
+        String department) {
 }

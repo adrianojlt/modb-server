@@ -136,6 +136,13 @@ public class GlobalExceptionHandler {
         return buildError(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage(), request);
     }
 
+    @ExceptionHandler(PersonNotFoundException.class)
+    public ResponseEntity<ErrorResponse> handlePersonNotFound(
+            PersonNotFoundException ex,
+            HttpServletRequest request) {
+        return buildError(HttpStatus.NOT_FOUND, ex.getMessage(), request);
+    }
+
     @ExceptionHandler(AuthSessionNotFoundException.class)
     public ResponseEntity<ErrorResponse> handleAuthSessionNotFound(
             AuthSessionNotFoundException ex,

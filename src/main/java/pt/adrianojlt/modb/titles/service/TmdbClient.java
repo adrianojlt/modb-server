@@ -28,6 +28,8 @@ public class TmdbClient {
     private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(6);
     private static final Duration READ_TIMEOUT = Duration.ofSeconds(10);
     private static final String EXTERNAL_IDS_URI = "/{type}/{id}/external_ids?api_key={key}";
+    private static final String PERSON_URI =
+            "/person/{id}?api_key={key}&language=pt-PT&append_to_response=combined_credits";
     private static final String SEARCH_URI =
             "/search/{type}?api_key={key}&query={query}&language=pt-PT&page={page}";
 
@@ -63,6 +65,11 @@ public class TmdbClient {
     /** Empty when TMDB does not know the title. */
     public Optional<JsonNode> findExternalIds(String tmdbType, long tmdbId) {
         return fetch(EXTERNAL_IDS_URI, tmdbType, tmdbId, apiKey);
+    }
+
+    /** The person with their combined credits. Empty when TMDB does not know the person. */
+    public Optional<JsonNode> findPerson(long tmdbId) {
+        return fetch(PERSON_URI, tmdbId, apiKey);
     }
 
     /** Body of the answer, or empty when TMDB answers 404. */
