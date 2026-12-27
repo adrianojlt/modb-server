@@ -17,6 +17,13 @@ const SPORTS_SLUGS = new Map([
   [290, 'SPT5'],
   [455, 'ELEVEN1'],
   [380, 'BTV1'],
+  [291, 'SPT6'],
+  [456, 'ELEVEN2'],
+  [457, 'ELEVEN3'],
+  [458, 'ELEVEN4'],
+  [459, 'ELEVEN5'],
+  [540, 'Canal11'],
+  [718, 'PortoCanal'],
 ])
 
 /** Last words used by the catalog, by country. Doubtful ones, like `SW` or `AR`, are left out. */
