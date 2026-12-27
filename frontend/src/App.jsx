@@ -1,6 +1,8 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import AdminLayout from './components/admin/AdminLayout.jsx'
 import AdminRoute from './components/admin/AdminRoute.jsx'
+import UserLayout from './components/user/UserLayout.jsx'
+import UserRoute from './components/user/UserRoute.jsx'
 import { AuthProvider } from './context/AuthContext.jsx'
 import AdminDashboardPage from './pages/admin/AdminDashboardPage.jsx'
 import AdminEventsPage from './pages/admin/AdminEventsPage.jsx'
@@ -9,15 +11,23 @@ import AdminInstallsPage from './pages/admin/AdminInstallsPage.jsx'
 import AdminUsersPage from './pages/admin/AdminUsersPage.jsx'
 import AuthCallbackPage from './pages/AuthCallbackPage.jsx'
 import AuthPage from './pages/AuthPage.jsx'
+import FavoritesPage from './pages/FavoritesPage.jsx'
 import HomePage from './pages/HomePage.jsx'
 import LinkTvPage from './pages/LinkTvPage.jsx'
+import SearchPage from './pages/SearchPage.jsx'
 
 export default function App() {
   return (
     <BrowserRouter basename="/portal">
       <AuthProvider>
         <Routes>
-          <Route path="/" element={<HomePage />} />
+          <Route path="/" element={<UserRoute />}>
+            <Route element={<UserLayout />}>
+              <Route index element={<HomePage />} />
+              <Route path="favorites" element={<FavoritesPage />} />
+              <Route path="search" element={<SearchPage />} />
+            </Route>
+          </Route>
           <Route path="/login" element={<AuthPage mode="login" />} />
           <Route path="/register" element={<AuthPage mode="register" />} />
           <Route path="/auth/callback" element={<AuthCallbackPage />} />

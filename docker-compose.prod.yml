@@ -47,6 +47,7 @@ services:
       - TELEMETRY_RETENTION_DAYS=${TELEMETRY_RETENTION_DAYS:-90}
       - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID:-}
       - GOOGLE_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET:-}
+      - TMDB_API_KEY=${TMDB_API_KEY:-}
     labels:
       - traefik.enable=true
       - traefik.http.routers.modb-be.rule=Host(`modb.teixeiradas.ddns.net`) && PathPrefix(`/api`)

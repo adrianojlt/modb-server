@@ -35,6 +35,7 @@ import pt.adrianojlt.modb.auth.security.JwtAuthenticationFilter;
 import pt.adrianojlt.modb.auth.security.oauth2.MobileRedirectOAuth2AuthorizationRequestRepository;
 import pt.adrianojlt.modb.auth.security.oauth2.OAuth2AuthenticationFailureHandler;
 import pt.adrianojlt.modb.auth.security.oauth2.OAuth2AuthenticationSuccessHandler;
+import pt.adrianojlt.modb.auth.security.oauth2.VerifiedEmailOidcUserService;
 import pt.adrianojlt.modb.common.exception.ErrorResponse;
 
 @Configuration
@@ -65,6 +66,7 @@ public class SecurityConfig {
 
     private final String allowedOrigins;
     private final ObjectMapper objectMapper;
+    private final VerifiedEmailOidcUserService oidcUserService;
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
     private final OAuth2AuthenticationSuccessHandler oauth2SuccessHandler;
     private final OAuth2AuthenticationFailureHandler oauth2FailureHandler;
@@ -73,6 +75,7 @@ public class SecurityConfig {
 
     public SecurityConfig(
             ObjectMapper objectMapper,
+            VerifiedEmailOidcUserService oidcUserService,
             JwtAuthenticationFilter jwtAuthenticationFilter,
             OAuth2AuthenticationSuccessHandler oauth2SuccessHandler,
             OAuth2AuthenticationFailureHandler oauth2FailureHandler,
@@ -81,6 +84,7 @@ public class SecurityConfig {
             @Value("${app.cors.allowed-origins}") String allowedOrigins) {
         this.objectMapper = objectMapper;
         this.allowedOrigins = allowedOrigins;
+        this.oidcUserService = oidcUserService;
         this.oauth2SuccessHandler = oauth2SuccessHandler;
         this.oauth2FailureHandler = oauth2FailureHandler;
         this.jwtAuthenticationFilter = jwtAuthenticationFilter;
@@ -114,6 +118,8 @@ public class SecurityConfig {
                             .authorizationRequestRepository(authorizationRequestRepository))
                     .redirectionEndpoint(redirection -> redirection
                             .baseUri(OAUTH2_CALLBACK_URI))
+                    .userInfoEndpoint(userInfo -> userInfo
+                            .oidcUserService(oidcUserService))
                     .successHandler(oauth2SuccessHandler)
                     .failureHandler(oauth2FailureHandler));
         }

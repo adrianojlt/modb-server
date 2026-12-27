@@ -7,10 +7,12 @@ import java.time.temporal.ChronoUnit;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -79,11 +81,11 @@ public class SyncService {
         String serializedPayload = validateAndSerializePayload(section.key(), request.payload());
         int byteLength = serializedPayload.getBytes(StandardCharsets.UTF_8).length;
 
-        User user = userRepository.findById(userId)
+        User user = userRepository.findForUpdateById(userId)
                 .orElseThrow(UserNotFoundException::new);
         Instant now = clock.instant().truncatedTo(ChronoUnit.MILLIS);
 
-        upsertSection(
+        Instant updatedAt = upsertSection(
                 userId,
                 section,
                 serializedPayload,
@@ -97,7 +99,7 @@ public class SyncService {
                 section.key(),
                 byteLength);
 
-        return new SyncSectionUpdateResponse(section.key(), now.toEpochMilli());
+        return new SyncSectionUpdateResponse(section.key(), updatedAt.toEpochMilli());
     }
 
     @Transactional
@@ -118,19 +120,18 @@ public class SyncService {
             validatedPayloads.put(section, serializedPayload);
         }
 
-        User user = userRepository.findById(userId)
+        User user = userRepository.findForUpdateById(userId)
                 .orElseThrow(UserNotFoundException::new);
         Instant now = clock.instant().truncatedTo(ChronoUnit.MILLIS);
-        long updatedAtEpochMs = now.toEpochMilli();
         Map<String, Long> updatedSections = new LinkedHashMap<>();
 
         for (Map.Entry<SyncSection, String> entry : validatedPayloads.entrySet()) {
-            upsertSection(
+            Instant updatedAt = upsertSection(
                     userId,
                     entry.getKey(),
                     entry.getValue(),
                     now);
-            updatedSections.put(entry.getKey().key(), updatedAtEpochMs);
+            updatedSections.put(entry.getKey().key(), updatedAt.toEpochMilli());
         }
 
         user.markSeen(now);
@@ -145,7 +146,39 @@ public class SyncService {
         return new BulkSyncResponse(updatedSections);
     }
 
-    private void upsertSection(
+    @Transactional(readOnly = true)
+    public Optional<JsonNode> findPayload(Long userId, SyncSection section) {
+        return userSyncRepository.findById(new UserSyncId(userId, section.key()))
+                .map(entry -> deserializePayload(section.key(), entry.getPayload()));
+    }
+
+    /** Reads a section that the same transaction will write. It locks the user, as the row may not exist yet. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Optional<JsonNode> findPayloadForUpdate(Long userId, SyncSection section) {
+        userRepository.findForUpdateById(userId)
+                .orElseThrow(UserNotFoundException::new);
+
+        return findPayload(userId, section);
+    }
+
+    /** Writes a section read with {@link #findPayloadForUpdate} in the same transaction. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void writePayload(Long userId, SyncSection section, JsonNode payload) {
+        String serializedPayload = validateAndSerializePayload(section.key(), payload);
+        Instant now = clock.instant().truncatedTo(ChronoUnit.MILLIS);
+
+        upsertSection(
+                userId,
+                section,
+                serializedPayload,
+                now);
+    }
+
+    /**
+     * Returns the time stored. It is always after the previous one, even with a clock that did not advance: the app
+     * ignores a section that is not newer than the last one it saw.
+     */
+    private Instant upsertSection(
             Long userId,
             SyncSection section,
             String serializedPayload,
@@ -153,12 +186,16 @@ public class SyncService {
         UserSyncId id = new UserSyncId(userId, section.key());
         UserSync entity = userSyncRepository.findById(id)
                 .map(existing -> {
-                    existing.updatePayload(serializedPayload, now);
+                    existing.updatePayload(serializedPayload, laterOf(now, existing.getUpdatedAt().plusMillis(1)));
                     return existing;
                 })
                 .orElseGet(() -> new UserSync(id, serializedPayload, now));
 
-        userSyncRepository.save(entity);
+        return userSyncRepository.save(entity).getUpdatedAt();
+    }
+
+    private Instant laterOf(Instant first, Instant second) {
+        return first.isAfter(second) ? first : second;
     }
 
     private String validateAndSerializePayload(String sectionKey, JsonNode payload) {

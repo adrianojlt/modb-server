@@ -57,11 +57,9 @@ public class GoogleOAuth2UserService {
         if (byEmail.isPresent()) {
             User linked = byEmail.get();
 
-            // The account creator never proved they own this email, so their access must not survive the promotion.
-            if (linked.getRole() != UserRole.ADMIN && adminRoleResolver.isAdminEmail(linked.getEmail())) {
-                linked.clearPasswordHash();
-                authSessionService.revokeActiveSessions(linked);
-            }
+            // The account creator never proved they own this email, so their access must not survive the link.
+            linked.clearPasswordHash();
+            authSessionService.revokeActiveSessions(linked);
 
             linked.linkGoogleSub(googleSub);
             refreshUser(linked, displayName, now);

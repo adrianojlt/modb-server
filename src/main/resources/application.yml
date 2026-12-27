@@ -35,3 +35,6 @@ app:
   telemetry:
     retention-days: ${TELEMETRY_RETENTION_DAYS:90}
     rate-limit-per-minute: ${TELEMETRY_RATE_LIMIT_PER_MINUTE:120}
+  tmdb:
+    api-key: ${TMDB_API_KEY:}
+    base-url: https://api.themoviedb.org/3
