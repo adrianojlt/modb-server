@@ -28,6 +28,11 @@
     scrollbar-gutter: stable;
   }
 
+  /* A page that fills the window has no scrollbar to keep space for. */
+  html:has([data-full-window]) {
+    scrollbar-gutter: auto;
+  }
+
   html,
   body {
     background-color: var(--color-canvas);

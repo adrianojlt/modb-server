@@ -1,6 +1,7 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import AdminLayout from './components/admin/AdminLayout.jsx'
 import AdminRoute from './components/admin/AdminRoute.jsx'
+import TvRoute from './components/user/TvRoute.jsx'
 import UserLayout from './components/user/UserLayout.jsx'
 import UserRoute from './components/user/UserRoute.jsx'
 import { AuthProvider } from './context/AuthContext.jsx'
@@ -15,6 +16,8 @@ import LibraryPage from './pages/LibraryPage.jsx'
 import LinkTvPage from './pages/LinkTvPage.jsx'
 import PersonPage from './pages/PersonPage.jsx'
 import SearchPage from './pages/SearchPage.jsx'
+import TvPage from './pages/TvPage.jsx'
+import TvPlayerPage from './pages/TvPlayerPage.jsx'
 
 export default function App() {
   return (
@@ -29,6 +32,12 @@ export default function App() {
               <Route path="favorites" element={<Navigate to="/library" replace />} />
               <Route path="search" element={<SearchPage />} />
               <Route path="person/:tmdbId" element={<PersonPage />} />
+            </Route>
+            <Route path="tv" element={<TvRoute />}>
+              <Route element={<UserLayout />}>
+                <Route index element={<TvPage />} />
+              </Route>
+              <Route path=":id" element={<TvPlayerPage />} />
             </Route>
           </Route>
           <Route path="/login" element={<AuthPage mode="login" />} />

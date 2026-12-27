@@ -1,15 +1,19 @@
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext.jsx'
+import { useTvAccess } from '../../hooks/useTvAccess.js'
 
 const NAV_ITEMS = [
   { to: '/library', label: 'Biblioteca' },
   { to: '/search', label: 'Pesquisar' },
+  { to: '/tv', label: 'TV', tvOnly: true },
   { to: '/link', label: 'Ligar TV' },
 ]
 
 export default function UserLayout() {
   const navigate = useNavigate()
   const { user, isAdmin, logout } = useAuth()
+  const hasTvAccess = useTvAccess()
+  const navItems = NAV_ITEMS.filter((item) => hasTvAccess || !item.tvOnly)
 
   const handleLogout = () => {
     // Leaves the page in the same update that clears the session, so that UserRoute does not add a returnTo.
@@ -36,12 +40,12 @@ export default function UserLayout() {
             className="order-last flex w-full items-center gap-1 md:order-none md:w-auto"
             aria-label="Navegação da área pessoal"
           >
-            {NAV_ITEMS.map((item) => (
+            {navItems.map((item) => (
               <NavLink
                 key={item.to}
                 to={item.to}
                 className={({ isActive }) =>
-                  `flex-1 rounded-lg px-3 py-2 text-center text-sm font-medium transition-colors md:flex-none ${
+                  `flex-auto whitespace-nowrap rounded-lg px-2 py-2 text-center text-sm font-medium transition-colors md:flex-none md:px-3 ${
                     isActive
                       ? 'bg-accent/15 text-accent border border-accent/25'
                       : 'text-text-muted border border-transparent hover:bg-surface-elevated hover:text-text'
