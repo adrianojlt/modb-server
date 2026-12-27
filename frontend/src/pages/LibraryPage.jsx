@@ -4,6 +4,7 @@ import { apiClient } from '../api/client.js'
 import Spinner from '../components/Spinner.jsx'
 import LibraryActions from '../components/user/LibraryActions.jsx'
 import LibraryTabs from '../components/user/LibraryTabs.jsx'
+import LoadError from '../components/user/LoadError.jsx'
 import TitleGrid from '../components/user/TitleGrid.jsx'
 import { useFocusFallback } from '../hooks/useFocusFallback.js'
 import { useLibrary } from '../hooks/useLibrary.js'
@@ -108,19 +109,10 @@ export default function LibraryPage() {
       </div>
 
       {loadFailed ? (
-        <div
-          role="alert"
-          className="flex flex-col gap-3 rounded-2xl border border-danger/30 bg-danger/10 p-4 sm:flex-row sm:items-center sm:justify-between"
-        >
-          <p className="text-sm text-danger">Não foi possível carregar a biblioteca.</p>
-          <button
-            type="button"
-            onClick={() => setRefreshTick((tick) => tick + 1)}
-            className="shrink-0 cursor-pointer rounded-lg border border-danger/40 bg-canvas px-3 py-1.5 text-xs font-semibold text-danger transition-colors hover:bg-danger/15"
-          >
-            Tentar novamente
-          </button>
-        </div>
+        <LoadError
+          message="Não foi possível carregar a biblioteca."
+          onRetry={() => setRefreshTick((tick) => tick + 1)}
+        />
       ) : !tabs ? (
         <div className="flex flex-col items-center justify-center gap-3 py-16">
           <Spinner className="h-7 w-7 text-accent" />

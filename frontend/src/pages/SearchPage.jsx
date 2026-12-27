@@ -3,7 +3,9 @@ import { useSearchParams } from 'react-router-dom'
 import { apiClient } from '../api/client.js'
 import Spinner from '../components/Spinner.jsx'
 import LibraryActions from '../components/user/LibraryActions.jsx'
+import LoadError from '../components/user/LoadError.jsx'
 import TitleGrid from '../components/user/TitleGrid.jsx'
+import TmdbNotice from '../components/user/TmdbNotice.jsx'
 import { useFocusFallback } from '../hooks/useFocusFallback.js'
 import { useLibrary } from '../hooks/useLibrary.js'
 import { mapTitlesError } from '../utils/titles.js'
@@ -15,6 +17,7 @@ const TYPE_OPTIONS = [
   { value: 'all', label: 'Tudo' },
   { value: 'movie', label: 'Filmes' },
   { value: 'series', label: 'Séries' },
+  { value: 'person', label: 'Pessoas' },
 ]
 
 function parseType(rawType) {
@@ -28,7 +31,7 @@ function parsePage(rawPage) {
 
 function getQueryError(query) {
   if (!query) {
-    return 'Escreve o título que queres pesquisar.'
+    return 'Escreve o filme, a série ou a pessoa que queres pesquisar.'
   }
   return query.length > MAX_QUERY_LENGTH
     ? `O texto da pesquisa pode ter no máximo ${MAX_QUERY_LENGTH} caracteres.`
@@ -41,7 +44,7 @@ function getResultsMessage(items, page, totalPages, query) {
     return `${count} na página ${page} de ${totalPages}.`
   }
   if (page < totalPages) {
-    return 'Esta página não tem filmes nem séries, mas há mais páginas.'
+    return 'Esta página não tem resultados, mas há mais páginas.'
   }
   return page > 1 ? 'Esta página não tem resultados.' : `Sem resultados para "${query}".`
 }
@@ -151,14 +154,15 @@ export default function SearchPage() {
       <div>
         <h1 className="text-2xl font-bold tracking-tight text-text">Pesquisar</h1>
         <p className="mt-1 text-sm text-text-muted">
-          Procura filmes e séries e adiciona-os aos favoritos e às listas da aplicação MoDb.
+          Procura filmes, séries e pessoas, e adiciona os títulos aos favoritos e às listas da
+          aplicação MoDb.
         </p>
       </div>
 
       <div className="space-y-3">
         <form onSubmit={handleSubmit} noValidate role="search">
           <label htmlFor="search-text" className="mb-1.5 block text-sm font-medium text-text">
-            Título do filme ou da série
+            Filme, série ou pessoa
           </label>
           <div className="flex flex-col gap-2 sm:flex-row">
             <input
@@ -235,19 +239,10 @@ export default function SearchPage() {
         )}
 
         {errorMessage && (
-          <div
-            role="alert"
-            className="flex flex-col gap-3 rounded-2xl border border-danger/30 bg-danger/10 p-4 sm:flex-row sm:items-center sm:justify-between"
-          >
-            <p className="text-sm text-danger">{errorMessage}</p>
-            <button
-              type="button"
-              onClick={() => setRefreshTick((tick) => tick + 1)}
-              className="shrink-0 cursor-pointer rounded-lg border border-danger/40 bg-canvas px-3 py-1.5 text-xs font-semibold text-danger transition-colors hover:bg-danger/15"
-            >
-              Tentar novamente
-            </button>
-          </div>
+          <LoadError
+            message={errorMessage}
+            onRetry={() => setRefreshTick((tick) => tick + 1)}
+          />
         )}
 
         {items.length > 0 && <TitleGrid items={items} library={library} />}
@@ -281,9 +276,7 @@ export default function SearchPage() {
         )}
       </section>
 
-      <p className="border-t border-border pt-4 text-xs text-text-subtle">
-        Este produto usa a API do TMDB, mas não é apoiado nem certificado pelo TMDB.
-      </p>
+      <TmdbNotice />
 
       <LibraryActions library={library} fallbackRef={resultsRef} />
     </div>

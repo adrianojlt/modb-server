@@ -3,6 +3,18 @@ const TYPE_LABELS = new Map([
   ['series', 'Série'],
 ])
 
+/** What TMDB says a person is known for, with the texts of the app. */
+const DEPARTMENT_LABELS = new Map([
+  ['Acting', 'Representação'],
+  ['Directing', 'Realização'],
+  ['Writing', 'Argumento'],
+  ['Production', 'Produção'],
+])
+
+export function getDepartmentLabel(department) {
+  return DEPARTMENT_LABELS.get(department) ?? 'Pessoa'
+}
+
 /** Tells apart the titles of a page. A search result has no IMDb ID. */
 export function getTitleKey(item) {
   return item.id ? `id-${item.id}` : `${item.type}-${item.tmdbId}`

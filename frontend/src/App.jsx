@@ -13,6 +13,7 @@ import AuthCallbackPage from './pages/AuthCallbackPage.jsx'
 import AuthPage from './pages/AuthPage.jsx'
 import LibraryPage from './pages/LibraryPage.jsx'
 import LinkTvPage from './pages/LinkTvPage.jsx'
+import PersonPage from './pages/PersonPage.jsx'
 import SearchPage from './pages/SearchPage.jsx'
 
 export default function App() {
@@ -27,6 +28,7 @@ export default function App() {
               {/* Someone can have saved the old address. */}
               <Route path="favorites" element={<Navigate to="/library" replace />} />
               <Route path="search" element={<SearchPage />} />
+              <Route path="person/:tmdbId" element={<PersonPage />} />
             </Route>
           </Route>
           <Route path="/login" element={<AuthPage mode="login" />} />

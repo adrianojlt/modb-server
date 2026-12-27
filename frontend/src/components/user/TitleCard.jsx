@@ -1,35 +1,8 @@
-import { useState } from 'react'
-import { formatTitleDetails, formatTitleName, getSafePosterUrl } from '../../utils/titles.js'
+import { formatTitleDetails, formatTitleName } from '../../utils/titles.js'
+import Poster from './Poster.jsx'
 
 const ACTION_CLASSES =
   'inline-flex h-10 cursor-pointer items-center justify-center rounded-lg border border-border bg-surface text-xs font-medium text-text transition-colors hover:border-border-strong aria-disabled:cursor-not-allowed aria-disabled:opacity-60'
-
-function TitlePoster({ title, poster }) {
-  const [failedUrl, setFailedUrl] = useState(null)
-  const url = getSafePosterUrl(poster)
-
-  if (!url || url === failedUrl) {
-    return (
-      <div
-        aria-hidden="true"
-        className="flex aspect-[2/3] w-full items-center justify-center overflow-hidden rounded-lg border border-border bg-surface p-2 text-center text-sm text-text-muted"
-      >
-        <span className="line-clamp-6 max-w-full break-words">{title}</span>
-      </div>
-    )
-  }
-
-  return (
-    <img
-      src={url}
-      alt=""
-      loading="lazy"
-      referrerPolicy="no-referrer"
-      onError={() => setFailedUrl(url)}
-      className="aspect-[2/3] w-full rounded-lg border border-border bg-surface object-cover"
-    />
-  )
-}
 
 export default function TitleCard({ item, favorite, saving, onToggleFavorite, onOpenLists }) {
   const details = formatTitleDetails(item)
@@ -37,8 +10,11 @@ export default function TitleCard({ item, favorite, saving, onToggleFavorite, on
 
   return (
     <li className="flex min-w-0 flex-col">
-      <TitlePoster title={item.title} poster={item.poster} />
-      <h2 className="mt-2 line-clamp-2 break-words text-sm font-semibold text-text">{item.title}</h2>
+      <Poster title={item.title} poster={item.poster} />
+      {/* It can get the focus when it is the first of the titles that "Carregar mais" adds. */}
+      <h2 tabIndex={-1} className="mt-2 line-clamp-2 break-words text-sm font-semibold text-text">
+        {item.title}
+      </h2>
       {details && <p className="mt-0.5 truncate text-xs text-text-muted">{details}</p>}
       <div className="mt-auto flex gap-2 pt-2">
         <button
