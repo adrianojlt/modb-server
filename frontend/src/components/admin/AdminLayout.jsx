@@ -64,6 +64,22 @@ const NAV_ITEMS = [
       </svg>
     ),
   },
+  {
+    to: '/',
+    label: 'A minha área',
+    end: true,
+    icon: (
+      <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <circle cx="12" cy="8" r="4" stroke="currentColor" strokeWidth="2" />
+        <path
+          d="M4 20c0-3.9 3.6-6 8-6s8 2.1 8 6"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+        />
+      </svg>
+    ),
+  },
 ]
 
 function BrandBadge() {

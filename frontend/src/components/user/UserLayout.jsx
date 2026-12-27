@@ -1,0 +1,82 @@
+import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { useAuth } from '../../context/AuthContext.jsx'
+
+const NAV_ITEMS = [
+  { to: '/', label: 'Conta', end: true },
+  { to: '/favorites', label: 'Favoritos', end: false },
+  { to: '/search', label: 'Pesquisar', end: false },
+]
+
+export default function UserLayout() {
+  const navigate = useNavigate()
+  const { isAdmin, logout } = useAuth()
+
+  const handleLogout = () => {
+    // Leaves the page in the same update that clears the session, so that UserRoute does not add a returnTo.
+    void logout()
+    navigate('/login', { replace: true })
+  }
+
+  return (
+    <div className="min-h-screen bg-canvas text-text">
+      <header className="sticky top-0 z-20 border-b border-border bg-surface/95 backdrop-blur">
+        <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center gap-x-4 gap-y-3 px-4 py-3 sm:px-6">
+          <Link
+            to="/"
+            aria-label="MoDb"
+            className="inline-flex items-center gap-0.5 rounded-lg border border-border bg-canvas px-2.5 py-1"
+          >
+            <span className="text-lg font-extrabold tracking-tight text-text">Mo</span>
+            <span className="rounded bg-accent px-1 py-0.5 text-lg font-extrabold leading-none tracking-tight text-on-accent">
+              Db
+            </span>
+          </Link>
+
+          <nav
+            className="order-last flex w-full items-center gap-1 sm:order-none sm:w-auto"
+            aria-label="Navegação da área pessoal"
+          >
+            {NAV_ITEMS.map((item) => (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                end={item.end}
+                className={({ isActive }) =>
+                  `flex-1 rounded-lg px-3 py-2 text-center text-sm font-medium transition-colors sm:flex-none ${
+                    isActive
+                      ? 'bg-accent/15 text-accent border border-accent/25'
+                      : 'text-text-muted border border-transparent hover:bg-surface-elevated hover:text-text'
+                  }`
+                }
+              >
+                {item.label}
+              </NavLink>
+            ))}
+          </nav>
+
+          <div className="ml-auto flex items-center gap-2">
+            {isAdmin && (
+              <Link
+                to="/admin"
+                className="rounded-lg border border-border bg-canvas px-2.5 py-1.5 text-xs font-medium text-text transition-colors hover:border-border-strong"
+              >
+                Administração
+              </Link>
+            )}
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="cursor-pointer rounded-lg border border-border px-2.5 py-1.5 text-xs font-medium text-text-muted transition-colors hover:border-border-strong hover:text-text"
+            >
+              Terminar sessão
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main className="mx-auto w-full max-w-5xl px-4 py-6 sm:px-6">
+        <Outlet />
+      </main>
+    </div>
+  )
+}
