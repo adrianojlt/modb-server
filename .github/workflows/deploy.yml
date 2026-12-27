@@ -73,12 +73,13 @@ jobs:
           TELEMETRY_RETENTION_DAYS: ${{ vars.TELEMETRY_RETENTION_DAYS }}
           GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
         with:
           host: ${{ vars.SERVER_IP }}
           port: ${{ vars.SSH_PROD_PORT }}
           username: ${{ secrets.SSH_USER }}
           key: ${{ secrets.SSH_PRIVATE_KEY }}
-          envs: CR_PAT,GITHUB_ACTOR,DB_URL,DB_USERNAME,DB_PASSWORD,JWT_SECRET,JWT_EXPIRATION,ADMIN_EMAILS,TELEMETRY_RETENTION_DAYS,GOOGLE_CLIENT_ID,GOOGLE_CLIENT_SECRET
+          envs: CR_PAT,GITHUB_ACTOR,DB_URL,DB_USERNAME,DB_PASSWORD,JWT_SECRET,JWT_EXPIRATION,ADMIN_EMAILS,TELEMETRY_RETENTION_DAYS,GOOGLE_CLIENT_ID,GOOGLE_CLIENT_SECRET,TMDB_API_KEY
           script: |
             echo "$CR_PAT" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
             cat > /opt/modb/.env << EOF
@@ -93,6 +94,7 @@ jobs:
             TELEMETRY_RETENTION_DAYS=${TELEMETRY_RETENTION_DAYS:-90}
             GOOGLE_CLIENT_ID=$GOOGLE_CLIENT_ID
             GOOGLE_CLIENT_SECRET=$GOOGLE_CLIENT_SECRET
+            TMDB_API_KEY=$TMDB_API_KEY
             EOF
             chmod 600 /opt/modb/.env
             docker compose -f /opt/modb/docker-compose.prod.yml pull

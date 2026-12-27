@@ -4,14 +4,17 @@ import java.util.stream.Collectors;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.MessageSourceResolvable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -91,6 +94,27 @@ public class GlobalExceptionHandler {
         return buildError(HttpStatus.TOO_MANY_REQUESTS, ex.getMessage(), request);
     }
 
+    @ExceptionHandler(TitleRateLimitExceededException.class)
+    public ResponseEntity<ErrorResponse> handleTitleRateLimitExceeded(
+            TitleRateLimitExceededException ex,
+            HttpServletRequest request) {
+        return buildError(HttpStatus.TOO_MANY_REQUESTS, ex.getMessage(), request);
+    }
+
+    @ExceptionHandler(TitleSearchUnavailableException.class)
+    public ResponseEntity<ErrorResponse> handleTitleSearchUnavailable(
+            TitleSearchUnavailableException ex,
+            HttpServletRequest request) {
+        return buildError(HttpStatus.BAD_GATEWAY, ex.getMessage(), request);
+    }
+
+    @ExceptionHandler(TitleSearchNotConfiguredException.class)
+    public ResponseEntity<ErrorResponse> handleTitleSearchNotConfigured(
+            TitleSearchNotConfiguredException ex,
+            HttpServletRequest request) {
+        return buildError(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage(), request);
+    }
+
     @ExceptionHandler(AuthSessionNotFoundException.class)
     public ResponseEntity<ErrorResponse> handleAuthSessionNotFound(
             AuthSessionNotFoundException ex,
@@ -135,6 +159,24 @@ public class GlobalExceptionHandler {
                 .collect(Collectors.joining(", "));
 
         return buildError(HttpStatus.BAD_REQUEST, "Validation failed: " + details, request);
+    }
+
+    @ExceptionHandler(HandlerMethodValidationException.class)
+    public ResponseEntity<ErrorResponse> handleParameterValidation(
+            HandlerMethodValidationException ex,
+            HttpServletRequest request) {
+        String details = ex.getAllErrors().stream()
+                .map(MessageSourceResolvable::getDefaultMessage)
+                .collect(Collectors.joining(", "));
+
+        return buildError(HttpStatus.BAD_REQUEST, "Validation failed: " + details, request);
+    }
+
+    @ExceptionHandler(MissingServletRequestParameterException.class)
+    public ResponseEntity<ErrorResponse> handleMissingParameter(
+            MissingServletRequestParameterException ex,
+            HttpServletRequest request) {
+        return buildError(HttpStatus.BAD_REQUEST, "Missing parameter: " + ex.getParameterName(), request);
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)

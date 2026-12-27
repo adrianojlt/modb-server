@@ -28,3 +28,5 @@ app:
   telemetry:
     retention-days: 90
     rate-limit-per-minute: 120
+  tmdb:
+    api-key: ""
