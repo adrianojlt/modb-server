@@ -71,6 +71,7 @@ export default function LibraryPage() {
 
   const tabs = favorites && lists && watched ? getTabs(favorites, lists, watched) : null
   const activeTab = tabs && findActiveEntry(tabs, searchParams)
+  const heading = activeTab && !loadFailed ? activeTab.label : 'Biblioteca'
 
   return (
     <div className="space-y-6" {...focusProps}>
@@ -78,9 +79,9 @@ export default function LibraryPage() {
         <h1
           ref={headingRef}
           tabIndex={-1}
-          className="text-2xl font-bold tracking-tight text-text focus:outline-none"
+          className="break-words text-2xl font-bold tracking-tight text-text focus:outline-none"
         >
-          Biblioteca
+          {heading}
         </h1>
         <p className="mt-1 text-sm text-text-muted">A mesma biblioteca da aplicação MoDb.</p>
       </div>
@@ -97,14 +98,17 @@ export default function LibraryPage() {
         </div>
       ) : (
         <>
-          <LibraryTabs
-            tabs={tabs}
-            activeTab={activeTab}
-            onCreateList={() => {
-              library.clearError()
-              library.setNameRequest({})
-            }}
-          />
+          {/* On desktop, the side menu has the lists. */}
+          <div className="lg:hidden">
+            <LibraryTabs
+              tabs={tabs}
+              activeTab={activeTab}
+              onCreateList={() => {
+                library.clearError()
+                library.setNameRequest({})
+              }}
+            />
+          </div>
 
           <p role="status" className="sr-only">
             {`${activeTab.label}: ${activeTab.items.length === 1 ? '1 título' : `${activeTab.items.length} títulos`}.`}
