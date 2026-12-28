@@ -23,9 +23,17 @@ function Brand({ to, badge }) {
   )
 }
 
+/** The colors of a menu item, with the border that the active one shows. */
+export function getMenuItemColors(active) {
+  return active
+    ? 'bg-accent/15 text-accent border border-accent/25'
+    : 'text-text-muted border border-transparent hover:bg-surface-elevated hover:text-text'
+}
+
 /**
  * Page layout of the backoffice and of the user area: a side menu on desktop, and a header on smaller screens.
- * `navItems` are { to, label, end, icon }, and `brandBadge` is optional.
+ * `navItems` are { to, label, end, icon }, and `brandBadge` is optional. An item can have a `SidebarItem`, a component
+ * that takes the place of its link on desktop.
  */
 export default function SideMenuLayout({ brandTo, brandBadge, navItems, navLabel }) {
   const navigate = useNavigate()
@@ -46,23 +54,23 @@ export default function SideMenuLayout({ brandTo, brandBadge, navItems, navLabel
         </div>
 
         <nav className="flex-1 space-y-1 overflow-y-auto p-3" aria-label={navLabel}>
-          {navItems.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              end={item.end}
-              className={({ isActive }) =>
-                `flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors ${
-                  isActive
-                    ? 'bg-accent/15 text-accent border border-accent/25'
-                    : 'text-text-muted border border-transparent hover:bg-surface-elevated hover:text-text'
-                }`
-              }
-            >
-              {item.icon}
-              <span>{item.label}</span>
-            </NavLink>
-          ))}
+          {navItems.map((item) =>
+            item.SidebarItem ? (
+              <item.SidebarItem key={item.to} item={item} />
+            ) : (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                end={item.end}
+                className={({ isActive }) =>
+                  `flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors ${getMenuItemColors(isActive)}`
+                }
+              >
+                {item.icon}
+                <span>{item.label}</span>
+              </NavLink>
+            ),
+          )}
         </nav>
 
         <div className="shrink-0 space-y-3 border-t border-border p-4">
@@ -132,11 +140,7 @@ export default function SideMenuLayout({ brandTo, brandBadge, navItems, navLabel
                 to={item.to}
                 end={item.end}
                 className={({ isActive }) =>
-                  `inline-flex shrink-0 items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
-                    isActive
-                      ? 'bg-accent/15 text-accent border border-accent/25'
-                      : 'text-text-muted border border-transparent hover:bg-surface-elevated hover:text-text'
-                  }`
+                  `inline-flex shrink-0 items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${getMenuItemColors(isActive)}`
                 }
               >
                 {item.icon}

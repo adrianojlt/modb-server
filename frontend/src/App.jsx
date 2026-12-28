@@ -32,12 +32,12 @@ export default function App() {
               <Route path="favorites" element={<Navigate to="/library" replace />} />
               <Route path="search" element={<SearchPage />} />
               <Route path="person/:tmdbId" element={<PersonPage />} />
-            </Route>
-            <Route path="tv" element={<TvRoute />}>
-              <Route element={<UserLayout />}>
-                <Route index element={<TvPage />} />
+              <Route element={<TvRoute />}>
+                <Route path="tv" element={<TvPage />} />
               </Route>
-              <Route path=":id" element={<TvPlayerPage />} />
+            </Route>
+            <Route element={<TvRoute />}>
+              <Route path="tv/:id" element={<TvPlayerPage />} />
             </Route>
           </Route>
           <Route path="/login" element={<AuthPage mode="login" />} />

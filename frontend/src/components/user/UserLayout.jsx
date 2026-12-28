@@ -1,11 +1,14 @@
 import { useAuth } from '../../context/AuthContext.jsx'
+import { ListsProvider } from '../../context/ListsContext.jsx'
 import { useTvAccess } from '../../hooks/useTvAccess.js'
 import SideMenuLayout from '../SideMenuLayout.jsx'
+import LibraryMenu from './LibraryMenu.jsx'
 
 const NAV_ITEMS = [
   {
     to: '/library',
     label: 'Biblioteca',
+    SidebarItem: LibraryMenu,
     icon: (
       <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" aria-hidden="true">
         <path
@@ -60,5 +63,9 @@ export default function UserLayout() {
     (item) => (hasTvAccess || !item.tvOnly) && (isAdmin || !item.adminOnly),
   )
 
-  return <SideMenuLayout brandTo="/" navItems={navItems} navLabel="Navegação da área pessoal" />
+  return (
+    <ListsProvider>
+      <SideMenuLayout brandTo="/" navItems={navItems} navLabel="Navegação da área pessoal" />
+    </ListsProvider>
+  )
 }

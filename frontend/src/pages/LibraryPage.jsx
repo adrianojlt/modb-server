@@ -8,57 +8,34 @@ import LoadError from '../components/user/LoadError.jsx'
 import TitleGrid from '../components/user/TitleGrid.jsx'
 import { useFocusFallback } from '../hooks/useFocusFallback.js'
 import { useLibrary } from '../hooks/useLibrary.js'
-
-const FAVORITES_PATH = '/library'
-
-/** A list goes in its own parameter, so that no name is taken for a fixed tab. */
-function getListPath(name) {
-  return `/library?${new URLSearchParams({ list: name })}`
-}
+import {
+  FAVORITES_PATH,
+  findActiveEntry,
+  getLibraryEntries,
+  getListPath,
+} from '../utils/libraryEntries.js'
 
 function getTabs(favorites, lists, watched) {
-  return [
-    {
-      id: 'favorites',
-      path: FAVORITES_PATH,
-      label: 'Favoritos',
+  const fixedTabs = {
+    favorites: {
       items: favorites,
       emptyText: 'Ainda sem favoritos. Toca na estrela de um filme ou série para o teres aqui.',
     },
-    {
-      id: 'watch-list',
-      path: '/library?tab=watch-list',
-      label: 'Watch List',
+    'watch-list': {
       items: lists.watchList,
       emptyText: 'Ainda sem nada para ver a seguir. Junta um filme ou série com o botão Listas.',
     },
-    {
-      id: 'watched',
-      path: '/library?tab=watched',
-      label: 'Vistos',
+    watched: {
       items: watched,
       emptyText: 'Ainda sem filmes vistos. Marca um filme como visto para o teres aqui.',
     },
-    ...lists.lists.map(({ name, items }) => ({
-      listName: name,
-      path: getListPath(name),
-      label: name,
-      items,
-      emptyText: 'Esta lista está vazia. Junta um filme ou série com o botão Listas.',
-    })),
-  ]
-}
+  }
 
-/** The tab of the URL, or the favorites when it does not exist, such as a list deleted in the app. */
-function findActiveTab(tabs, searchParams) {
-  const listName = searchParams.get('list')
-  const tabId = searchParams.get('tab')
-  const active =
-    listName === null
-      ? tabs.find((tab) => tab.id === tabId)
-      : tabs.find((tab) => tab.listName === listName)
-
-  return active ?? tabs[0]
+  return getLibraryEntries(lists.lists).map((entry) => ({
+    emptyText: 'Esta lista está vazia. Junta um filme ou série com o botão Listas.',
+    ...entry,
+    ...fixedTabs[entry.id],
+  }))
 }
 
 export default function LibraryPage() {
@@ -93,7 +70,7 @@ export default function LibraryPage() {
   }, [loadFavorites, loadLists, refreshTick])
 
   const tabs = favorites && lists && watched ? getTabs(favorites, lists, watched) : null
-  const activeTab = tabs && findActiveTab(tabs, searchParams)
+  const activeTab = tabs && findActiveEntry(tabs, searchParams)
 
   return (
     <div className="space-y-6" {...focusProps}>

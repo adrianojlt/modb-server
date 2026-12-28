@@ -5,10 +5,10 @@ import {
   addToList,
   createList,
   deleteList,
-  getLists,
   removeFromList,
   renameList,
 } from '../api/lists.js'
+import { useLists } from '../context/ListsContext.jsx'
 import { cleanListName, getListNameError } from '../utils/listNames.js'
 import { getTitleKey, mapTitlesError } from '../utils/titles.js'
 
@@ -50,8 +50,8 @@ export function useLibrary() {
   const savingRef = useRef(new Set())
   const requestedItemRef = useRef(null)
 
+  const { lists, setLists, loadLists } = useLists()
   const [favorites, setFavorites] = useState(null)
-  const [lists, setLists] = useState(null)
   // By search result, as only the titles of the library come with their IMDb ID.
   const [imdbIds, setImdbIds] = useState({})
   const [savingKeys, setSavingKeys] = useState(() => new Set())
@@ -65,10 +65,6 @@ export function useLibrary() {
 
   const loadFavorites = useCallback(
     (options) => getFavorites(options).then((items) => setFavorites(items)),
-    [],
-  )
-  const loadLists = useCallback(
-    (options) => getLists(options).then((answer) => setLists(answer)),
     [],
   )
 
