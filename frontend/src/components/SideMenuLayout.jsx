@@ -33,7 +33,8 @@ export function getMenuItemColors(active) {
 /**
  * Page layout of the backoffice and of the user area: a side menu on desktop, and a header on smaller screens.
  * `navItems` are { to, label, end, icon }, and `brandBadge` is optional. An item can have a `SidebarItem`, a component
- * that takes the place of its link on desktop.
+ * that takes the place of its link on desktop. The menu is a flex column, so that a part of it can shrink and scroll
+ * when it does not fit. When that is not enough, the menu scrolls.
  */
 export default function SideMenuLayout({ brandTo, brandBadge, navItems, navLabel }) {
   const navigate = useNavigate()
@@ -53,7 +54,7 @@ export default function SideMenuLayout({ brandTo, brandBadge, navItems, navLabel
           <Brand to={brandTo} badge={brandBadge} />
         </div>
 
-        <nav className="flex-1 space-y-1 overflow-y-auto p-3" aria-label={navLabel}>
+        <nav className="flex flex-1 flex-col space-y-1 overflow-y-auto p-3" aria-label={navLabel}>
           {navItems.map((item) =>
             item.SidebarItem ? (
               <item.SidebarItem key={item.to} item={item} />

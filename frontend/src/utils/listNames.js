@@ -14,3 +14,13 @@ export function getListNameError(name) {
     ? `O nome pode ter no máximo ${MAX_NAME_LENGTH} caracteres`
     : ''
 }
+
+/** The text to compare names by: without case, accents or the spaces around it. */
+function foldText(text) {
+  return text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim()
+}
+
+/** Whether the text of the filter is a part of the name. An empty one is a part of all of them. */
+export function matchesListFilter(name, filterText) {
+  return foldText(name).includes(foldText(filterText))
+}
