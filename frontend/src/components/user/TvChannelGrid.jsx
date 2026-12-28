@@ -33,7 +33,7 @@ function ChannelLogo({ logo }) {
 /** Each channel opens in a new tab, so that the list stays as it is. */
 export default function TvChannelGrid({ channels }) {
   return (
-    <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+    <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5">
       {channels.map((channel) => (
         <li key={channel.id} className="min-w-0">
           <Link
