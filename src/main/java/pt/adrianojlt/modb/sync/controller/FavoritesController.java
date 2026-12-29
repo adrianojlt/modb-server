@@ -14,6 +14,7 @@ import jakarta.validation.Valid;
 import pt.adrianojlt.modb.auth.security.AuthenticatedUser;
 import pt.adrianojlt.modb.sync.dto.FavoriteRequest;
 import pt.adrianojlt.modb.sync.dto.FavoritesResponse;
+import pt.adrianojlt.modb.sync.dto.TitleOrderRequest;
 import pt.adrianojlt.modb.sync.service.FavoritesService;
 
 @RestController
@@ -29,6 +30,13 @@ public class FavoritesController {
     @GetMapping
     public ResponseEntity<FavoritesResponse> getFavorites(@AuthenticationPrincipal AuthenticatedUser principal) {
         return ResponseEntity.ok(favoritesService.getFavorites(principal.getUserId()));
+    }
+
+    @PutMapping("/order")
+    public ResponseEntity<FavoritesResponse> orderFavorites(
+            @AuthenticationPrincipal AuthenticatedUser principal,
+            @Valid @RequestBody TitleOrderRequest request) {
+        return ResponseEntity.ok(favoritesService.orderFavorites(principal.getUserId(), request.ids()));
     }
 
     @PutMapping("/{id}")

@@ -1,18 +1,26 @@
 import { useCallback, useRef, useState } from 'react'
 import { apiClient } from '../api/client.js'
-import { addFavorite, getFavorites, removeFavorite } from '../api/favorites.js'
+import {
+  addFavorite,
+  getFavorites,
+  orderFavorites,
+  removeFavorite,
+} from '../api/favorites.js'
 import {
   addToList,
   createList,
   deleteList,
+  orderList,
   removeFromList,
   renameList,
 } from '../api/lists.js'
 import { useLists } from '../context/ListsContext.jsx'
+import { FAVORITES_PATH } from '../utils/libraryEntries.js'
 import { cleanListName, getListNameError } from '../utils/listNames.js'
-import { getTitleKey, mapTitlesError } from '../utils/titles.js'
+import { getTitleKey, mapTitlesError, sortTitles } from '../utils/titles.js'
 
 const LIST_KEY = 'list'
+const ORDER_KEY = 'order'
 
 function hasTitle(items, id) {
   return Boolean(id) && Boolean(items?.some((item) => item.id === id))
@@ -55,6 +63,8 @@ export function useLibrary() {
   // By search result, as only the titles of the library come with their IMDb ID.
   const [imdbIds, setImdbIds] = useState({})
   const [savingKeys, setSavingKeys] = useState(() => new Set())
+  // { path, ids } of the entry of the library whose new order is being saved.
+  const [pendingOrder, setPendingOrder] = useState(null)
 
   const [listsItem, setListsItem] = useState(null)
   // { item } to create a list with a title, { name } to rename one, or {} to create an empty one.
@@ -184,6 +194,35 @@ export function useLibrary() {
       }
     })
 
+  /** The titles of an entry of the library, already in the order that is being saved, if any. */
+  const getShownItems = (entry) =>
+    pendingOrder?.path === entry.path ? sortTitles(entry.items, pendingOrder.ids) : entry.items
+
+  /** Shows the new order at once. When it cannot be saved, the stored one comes back. */
+  const saveOrder = (entry, ids) =>
+    run(ORDER_KEY, async () => {
+      const ofFavorites = entry.path === FAVORITES_PATH
+      setPendingOrder({ path: entry.path, ids })
+
+      try {
+        if (ofFavorites) {
+          setFavorites(await orderFavorites(ids))
+        } else {
+          setLists(await orderList(entry.listName ?? null, ids))
+        }
+        setAnnouncement(`A ordem de ${entry.label} foi guardada.`)
+      } catch (error) {
+        setErrorMessage(
+          error?.status === 404
+            ? getMissingListError(entry.label)
+            : `Não foi possível guardar a ordem de ${entry.label}. Tenta novamente.`,
+        )
+        reload(ofFavorites ? loadFavorites : loadLists)
+      } finally {
+        setPendingOrder(null)
+      }
+    })
+
   const createWithTitle = async (name, item) => {
     setLists(await createList(name))
     if (!item) {
@@ -255,6 +294,7 @@ export function useLibrary() {
     errorMessage,
     announcement,
     savingList: savingKeys.has(LIST_KEY),
+    savingOrder: savingKeys.has(ORDER_KEY),
     loadFavorites,
     loadLists,
     isSaving: (item) => savingKeys.has(getTitleKey(item)),
@@ -263,6 +303,8 @@ export function useLibrary() {
     toggleFavorite,
     openLists,
     setInList,
+    getShownItems,
+    saveOrder,
     saveName,
     confirmDelete,
     setListsItem,

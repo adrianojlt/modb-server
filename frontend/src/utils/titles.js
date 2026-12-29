@@ -20,6 +20,17 @@ export function getTitleKey(item) {
   return item.id ? `id-${item.id}` : `${item.type}-${item.tmdbId}`
 }
 
+/** The titles in the order of `ids`. A title that is not there keeps its place, as in the server. */
+export function sortTitles(items, ids) {
+  const isSorted = (item) => ids.includes(item.id)
+  const sortedItems = items
+    .filter(isSorted)
+    .sort((first, second) => ids.indexOf(first.id) - ids.indexOf(second.id))
+    .values()
+
+  return items.map((item) => (isSorted(item) ? sortedItems.next().value : item))
+}
+
 /** Titles stored by the app can lack the year or have it as a number. */
 function getYearText(year) {
   return typeof year === 'string' || typeof year === 'number' ? String(year).trim() : ''

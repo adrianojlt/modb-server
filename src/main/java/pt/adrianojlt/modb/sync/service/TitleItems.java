@@ -1,7 +1,11 @@
 package pt.adrianojlt.modb.sync.service;
 
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
 import java.util.regex.Pattern;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -49,7 +53,7 @@ final class TitleItems {
         ArrayNode others = JsonNodeFactory.instance.arrayNode();
 
         for (JsonNode item : items) {
-            if (!id.equals(item.path(ID_FIELD).textValue())) {
+            if (!id.equals(idOf(item))) {
                 others.add(item);
             }
         }
@@ -57,12 +61,35 @@ final class TitleItems {
         return others;
     }
 
+    /**
+     * The usable items with one of the ids trade places among themselves, to follow the order of the ids. Everything
+     * else stays in its place, such as an item that the caller did not know about.
+     */
+    static ArrayNode inOrder(ArrayNode items, List<String> ids) {
+        Map<String, Integer> ranks = new HashMap<>();
+        ArrayNode ordered = JsonNodeFactory.instance.arrayNode();
+
+        ids.forEach(id -> ranks.putIfAbsent(id, ranks.size()));
+
+        Iterator<JsonNode> rankedItems = usableItems(items).stream()
+                .filter(item -> ranks.containsKey(idOf(item)))
+                .sorted(Comparator.comparing(item -> ranks.get(idOf(item))))
+                .iterator();
+
+        for (JsonNode item : items) {
+            boolean ranked = isUsable(item) && ranks.containsKey(idOf(item));
+            ordered.add(ranked ? rankedItems.next() : item);
+        }
+
+        return ordered;
+    }
+
     /** The items that can be shown: the ones with an id and a title. */
     static List<JsonNode> usableItems(ArrayNode items) {
         List<JsonNode> usableItems = new ArrayList<>();
 
         for (JsonNode item : items) {
-            if (hasText(item, ID_FIELD) && hasText(item, TITLE_FIELD)) {
+            if (isUsable(item)) {
                 usableItems.add(item);
             }
         }
@@ -74,6 +101,14 @@ final class TitleItems {
         String value = node.path(field).textValue();
 
         return value != null && !value.isBlank();
+    }
+
+    private static boolean isUsable(JsonNode item) {
+        return hasText(item, ID_FIELD) && hasText(item, TITLE_FIELD);
+    }
+
+    private static String idOf(JsonNode item) {
+        return item.path(ID_FIELD).textValue();
     }
 
     private static ObjectNode toItem(String id, FavoriteRequest request) {

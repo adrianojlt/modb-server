@@ -1,5 +1,6 @@
 package pt.adrianojlt.modb.sync.service;
 
+import java.util.List;
 import java.util.Optional;
 
 import org.slf4j.Logger;
@@ -16,8 +17,8 @@ import pt.adrianojlt.modb.sync.dto.FavoritesResponse;
 import pt.adrianojlt.modb.sync.entity.SyncSection;
 
 /**
- * Changes one favorite at a time in the favorites section that the app syncs. It works on the stored JSON, so that
- * the other items keep their order, their values and the fields this server does not know.
+ * Changes one favorite at a time, or the order of the favorites, in the section that the app syncs. It works on the
+ * stored JSON, so that the other items keep their order, their values and the fields this server does not know.
  */
 @Service
 public class FavoritesService {
@@ -63,6 +64,22 @@ public class FavoritesService {
         syncService.writePayload(userId, SyncSection.FAVORITES, updated);
 
         log.info("favorite_deleted user_id={} title_id={}", userId, id);
+
+        return toResponse(updated);
+    }
+
+    @Transactional
+    public FavoritesResponse orderFavorites(Long userId, List<String> ids) {
+        ArrayNode stored = toItems(syncService.findPayloadForUpdate(userId, SyncSection.FAVORITES));
+        ArrayNode updated = TitleItems.inOrder(stored, ids);
+
+        if (updated.equals(stored)) {
+            return toResponse(stored);
+        }
+
+        syncService.writePayload(userId, SyncSection.FAVORITES, updated);
+
+        log.info("favorites_ordered user_id={}", userId);
 
         return toResponse(updated);
     }

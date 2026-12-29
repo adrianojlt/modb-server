@@ -5,6 +5,7 @@ import Spinner from '../components/Spinner.jsx'
 import LibraryActions from '../components/user/LibraryActions.jsx'
 import LibraryTabs from '../components/user/LibraryTabs.jsx'
 import LoadError from '../components/user/LoadError.jsx'
+import SortableTitleGrid from '../components/user/SortableTitleGrid.jsx'
 import TitleGrid from '../components/user/TitleGrid.jsx'
 import { useFocusFallback } from '../hooks/useFocusFallback.js'
 import { useLibrary } from '../hooks/useLibrary.js'
@@ -153,8 +154,16 @@ export default function LibraryPage() {
                 Pesquisar
               </Link>
             </div>
-          ) : (
+          ) : activeTab.id === 'watched' ? (
             <TitleGrid items={activeTab.items} library={library} />
+          ) : (
+            // The key ends a drag when the user goes to another list.
+            <SortableTitleGrid
+              key={activeTab.path}
+              items={library.getShownItems(activeTab)}
+              library={library}
+              onOrder={(ids) => library.saveOrder(activeTab, ids)}
+            />
           )}
         </>
       )}

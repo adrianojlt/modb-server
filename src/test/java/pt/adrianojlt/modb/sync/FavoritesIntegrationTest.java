@@ -57,6 +57,7 @@ class FavoritesIntegrationTest {
 
     private static final String SYNC_ENDPOINT = "/api/sync";
     private static final String FAVORITES_ENDPOINT = "/api/favorites";
+    private static final String ORDER_ENDPOINT = FAVORITES_ENDPOINT + "/order";
 
     private static final String ID_A = "tt0000001";
     private static final String ID_B = "tt0000002";
@@ -119,6 +120,12 @@ class FavoritesIntegrationTest {
                 .andExpect(jsonPath("$.status").value(401));
 
         mockMvc.perform(delete(FAVORITES_ENDPOINT + "/" + ID_A))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.status").value(401));
+
+        mockMvc.perform(put(ORDER_ENDPOINT)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(orderBody(ID_A)))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.status").value(401));
     }
@@ -350,6 +357,77 @@ class FavoritesIntegrationTest {
     }
 
     @Test
+    void orderingMovesOnlyTheRequestedFavoritesAndKeepsAllTheirFields() throws Exception {
+        String token = registerAndGetAccessToken("order@example.com");
+        String newItem = item(ID_D, "Title D");
+        long beforeOrder = syncFavorites(token, "[" + newItem + "," + ITEM_A + "," + ITEM_B + "," + ITEM_C + "]");
+
+        JsonNode answer = items(orderFavorites(token, orderBody(ID_C, ID_A, ID_B)));
+
+        String expected = "[" + newItem + "," + ITEM_C + "," + ITEM_A + "," + ITEM_B + "]";
+        assertThat(answer).isEqualTo(objectMapper.readTree(expected));
+        assertThat(syncedFavorites(token).get("payload")).hasToString(expected);
+        assertThat(syncedFavorites(token).get("updatedAt").asLong()).isGreaterThan(beforeOrder);
+    }
+
+    @Test
+    void orderingIgnoresUnknownAndRepeatedIds() throws Exception {
+        String token = registerAndGetAccessToken("order-ids@example.com");
+        syncFavorites(token, "[" + ITEM_A + "," + ITEM_B + "]");
+
+        JsonNode answer = items(orderFavorites(token, orderBody(ID_B, ID_D, ID_A, ID_B)));
+
+        String expected = "[" + ITEM_B + "," + ITEM_A + "]";
+        assertThat(answer).isEqualTo(objectMapper.readTree(expected));
+        assertThat(syncedFavorites(token).get("payload")).hasToString(expected);
+    }
+
+    @Test
+    void orderingKeepsUnusableItemsInPlaceAndItemsWithTheSameIdTogether() throws Exception {
+        String token = registerAndGetAccessToken("order-unusable@example.com");
+        String withoutTitle = "{\"id\":\"tt0000003\"}";
+        String anotherA = item(ID_A, "Another A");
+        syncFavorites(token, "[" + ITEM_A + ",null," + withoutTitle + "," + ITEM_B
+                + ",7," + anotherA + "," + ITEM_C + "]");
+
+        orderFavorites(token, orderBody(ID_C, ID_A, ID_B)).andExpect(status().isOk());
+
+        assertThat(syncedFavorites(token).get("payload")).hasToString(
+                "[" + ITEM_C + ",null," + withoutTitle + "," + ITEM_A + ",7," + anotherA + "," + ITEM_B + "]");
+    }
+
+    @Test
+    void orderThatIsAlreadyStoredWritesNothing() throws Exception {
+        String token = registerAndGetAccessToken("order-same@example.com");
+
+        assertThat(items(orderFavorites(token, orderBody(ID_A)))).isEmpty();
+        assertThat(userSyncRepository.count()).isZero();
+
+        syncFavorites(token, "[" + ITEM_A + "," + ITEM_B + "]");
+        JsonNode before = syncedFavorites(token);
+
+        assertThat(items(orderFavorites(token, orderBody(ID_A, ID_B)))).isEqualTo(before.get("payload"));
+        assertThat(items(orderFavorites(token, orderBody()))).isEqualTo(before.get("payload"));
+        assertThat(syncedFavorites(token)).isEqualTo(before);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "", "{}", "{\"ids\":null}", "{\"ids\":\"tt0000002\"}", "{\"ids\":[\"tt0000002\",null]}",
+            "{\"ids\":[\"tt0000002\",\"\"]}"})
+    void invalidOrderReturnsBadRequestAndDoesNotChangeTheList(String requestBody) throws Exception {
+        String token = registerAndGetAccessToken("order-invalid@example.com");
+        syncFavorites(token, "[" + ITEM_A + "," + ITEM_B + "]");
+        JsonNode before = syncedFavorites(token);
+
+        orderFavorites(token, requestBody)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400));
+
+        assertThat(syncedFavorites(token)).isEqualTo(before);
+    }
+
+    @Test
     void usersOnlyChangeTheirOwnFavorites() throws Exception {
         String tokenA = registerAndGetAccessToken("user-a@example.com");
         String tokenB = registerAndGetAccessToken("user-b@example.com");
@@ -359,6 +437,7 @@ class FavoritesIntegrationTest {
 
         putFavorite(tokenA, ID_C, body("Title C")).andExpect(status().isOk());
         deleteFavorite(tokenA, ID_A).andExpect(status().isOk());
+        orderFavorites(tokenA, orderBody(ID_B, ID_A)).andExpect(status().isOk());
 
         assertThat(getFavorites(tokenA)).isEqualTo(objectMapper.readTree("[" + ITEM_C + "]"));
         assertThat(syncedFavorites(tokenB)).isEqualTo(beforeB);
@@ -468,6 +547,16 @@ class FavoritesIntegrationTest {
 
     private ResultActions deleteFavorite(String token, String id) throws Exception {
         return perform(token, delete(FAVORITES_ENDPOINT + "/{id}", id));
+    }
+
+    private String orderBody(String... ids) throws Exception {
+        return objectMapper.writeValueAsString(Map.of("ids", List.of(ids)));
+    }
+
+    private ResultActions orderFavorites(String token, String requestBody) throws Exception {
+        return perform(token, put(ORDER_ENDPOINT)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(requestBody));
     }
 
     private JsonNode getFavorites(String token) throws Exception {

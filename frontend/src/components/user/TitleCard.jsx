@@ -2,14 +2,29 @@ import { formatTitleDetails, formatTitleName } from '../../utils/titles.js'
 import Poster from './Poster.jsx'
 
 const ACTION_CLASSES =
-  'inline-flex h-10 cursor-pointer items-center justify-center rounded-lg border border-border bg-surface text-xs font-medium text-text transition-colors hover:border-border-strong aria-disabled:cursor-not-allowed aria-disabled:opacity-60'
+  'inline-flex h-10 items-center justify-center rounded-lg border border-border bg-surface text-xs font-medium text-text transition-colors hover:border-border-strong aria-disabled:cursor-not-allowed aria-disabled:opacity-60'
 
-export default function TitleCard({ item, favorite, saving, onToggleFavorite, onOpenLists }) {
+/** `cardRef`, `style`, `dragging` and `handleProps` are only for a card that can be moved. */
+export default function TitleCard({
+  item,
+  favorite,
+  saving,
+  onToggleFavorite,
+  onOpenLists,
+  cardRef,
+  style,
+  dragging,
+  handleProps,
+}) {
   const details = formatTitleDetails(item)
   const name = formatTitleName(item)
 
   return (
-    <li className="flex min-w-0 flex-col">
+    <li
+      ref={cardRef}
+      style={style}
+      className={`flex min-w-0 flex-col ${dragging ? 'relative z-10 opacity-80' : ''}`}
+    >
       <Poster title={item.title} poster={item.poster} />
       {/* It can get the focus when it is the first of the titles that "Carregar mais" adds. */}
       <h2 tabIndex={-1} className="mt-2 line-clamp-2 break-words text-sm font-semibold text-text">
@@ -23,7 +38,7 @@ export default function TitleCard({ item, favorite, saving, onToggleFavorite, on
           aria-disabled={saving}
           aria-label={`Favorito: ${name}`}
           onClick={onToggleFavorite}
-          className={`${ACTION_CLASSES} w-10 shrink-0`}
+          className={`${ACTION_CLASSES} w-10 shrink-0 cursor-pointer`}
         >
           <svg
             className={`h-5 w-5 ${favorite ? 'text-accent' : 'text-text-muted'}`}
@@ -45,10 +60,32 @@ export default function TitleCard({ item, favorite, saving, onToggleFavorite, on
           aria-disabled={saving}
           aria-label={`Listas: ${name}`}
           onClick={onOpenLists}
-          className={`${ACTION_CLASSES} min-w-0 flex-1 px-2`}
+          className={`${ACTION_CLASSES} min-w-0 flex-1 cursor-pointer px-2`}
         >
           Listas
         </button>
+        {handleProps && (
+          <button
+            type="button"
+            {...handleProps}
+            aria-label={`Mover: ${name}`}
+            className={`${ACTION_CLASSES} w-10 shrink-0 cursor-grab touch-none`}
+          >
+            <svg
+              className="h-5 w-5 text-text-muted"
+              viewBox="0 0 24 24"
+              fill="currentColor"
+              aria-hidden="true"
+            >
+              <circle cx="9" cy="6" r="1.75" />
+              <circle cx="15" cy="6" r="1.75" />
+              <circle cx="9" cy="12" r="1.75" />
+              <circle cx="15" cy="12" r="1.75" />
+              <circle cx="9" cy="18" r="1.75" />
+              <circle cx="15" cy="18" r="1.75" />
+            </svg>
+          </button>
+        )}
       </div>
     </li>
   )

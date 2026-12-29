@@ -28,3 +28,7 @@ export function addFavorite(id, item) {
 export function removeFavorite(id) {
   return enqueue(() => readItems(apiClient.delete(`/favorites/${encodeURIComponent(id)}`)))
 }
+
+export function orderFavorites(ids) {
+  return enqueue(() => readItems(apiClient.put('/favorites/order', { ids })))
+}

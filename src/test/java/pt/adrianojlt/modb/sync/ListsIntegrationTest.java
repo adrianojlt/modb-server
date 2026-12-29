@@ -61,6 +61,8 @@ class ListsIntegrationTest {
     private static final String NAMED_LIST = LISTS_ENDPOINT + "?name={name}";
     private static final String LIST_ITEM = LISTS_ENDPOINT + "/items/{id}?name={name}";
     private static final String WATCH_LIST_ITEM = LISTS_ENDPOINT + "/watch-list/{id}";
+    private static final String LIST_ORDER = LISTS_ENDPOINT + "/items/order?name={name}";
+    private static final String WATCH_LIST_ORDER = LISTS_ENDPOINT + "/watch-list/order";
 
     private static final String LISTS_SECTION = "lists";
     private static final String WATCHED_SECTION = "watched";
@@ -129,6 +131,8 @@ class ListsIntegrationTest {
                 delete(LIST_ITEM, ID_A, "Terror"),
                 withBody(put(WATCH_LIST_ITEM, ID_A), body("Title A")),
                 delete(WATCH_LIST_ITEM, ID_A),
+                withBody(put(LIST_ORDER, "Terror"), orderBody(ID_A)),
+                withBody(put(WATCH_LIST_ORDER), orderBody(ID_A)),
                 get(WATCHED_ENDPOINT));
 
         for (MockHttpServletRequestBuilder request : requests) {
@@ -376,6 +380,8 @@ class ListsIntegrationTest {
         perform(token, withBody(put(LISTS_ENDPOINT + "/items/" + ID_A), body("Title A")))
                 .andExpect(status().isBadRequest());
         perform(token, delete(LISTS_ENDPOINT + "/items/" + ID_A)).andExpect(status().isBadRequest());
+        perform(token, withBody(put(LISTS_ENDPOINT + "/items/order"), orderBody(ID_A)))
+                .andExpect(status().isBadRequest());
     }
 
     @ParameterizedTest
@@ -415,10 +421,79 @@ class ListsIntegrationTest {
     }
 
     @Test
+    void orderingMovesOnlyTheRequestedItemsOfThatList() throws Exception {
+        String token = registerAndGetAccessToken("order@example.com");
+        String others = "{\"items\":[" + ITEM_B + "," + ITEM_A + "],\"note\":\"no name\"},7";
+        String natal = "{\"icon\":\"tree\",\"name\":\"Natal\",\"items\":[" + ITEM_A + "," + ITEM_B + "],\"at\":12}";
+        String unusable = "{\"id\":\"tt0000002\",\"title\":\" \"}";
+        String start = "{\"version\":3,\"watch_list\":[";
+        syncLists(token, start + ITEM_D + "," + ITEM_A + ",\"text\"," + ITEM_B + "," + unusable + "," + ITEM_C
+                + "],\"lists\":[" + natal + "," + others + "," + TERROR + "]}");
+
+        JsonNode afterWatchList = json(orderWatchList(token, orderBody(ID_C, ID_A, ID_B)));
+
+        String orderedWatchList =
+                ITEM_D + "," + ITEM_C + ",\"text\"," + ITEM_A + "," + unusable + "," + ITEM_B + "],\"lists\":[";
+        assertThat(syncedPayload(token)).hasToString(
+                start + orderedWatchList + natal + "," + others + "," + TERROR + "]}");
+        assertThat(afterWatchList.get("watchList")).isEqualTo(
+                objectMapper.readTree("[" + ITEM_D + "," + ITEM_C + "," + ITEM_A + "," + ITEM_B + "]"));
+
+        JsonNode afterList = json(orderList(token, "Terror", orderBody(ID_A, ID_B)));
+
+        String orderedTerror = TERROR.replace(ITEM_B + "," + ITEM_A, ITEM_A + "," + ITEM_B);
+        assertThat(syncedPayload(token)).hasToString(
+                start + orderedWatchList + natal + "," + others + "," + orderedTerror + "]}");
+        assertThat(afterList.at("/lists/1")).isEqualTo(
+                objectMapper.readTree("{\"name\":\"Terror\",\"items\":[" + ITEM_A + "," + ITEM_B + "]}"));
+    }
+
+    @Test
+    void orderThatIsAlreadyStoredWritesNothing() throws Exception {
+        String token = registerAndGetAccessToken("order-same@example.com");
+        syncLists(token, "{\"watch_list\":[" + ITEM_C + "," + ITEM_D + "],\"lists\":[" + TERROR + "]}");
+        JsonNode before = syncedLists(token);
+
+        orderWatchList(token, orderBody(ID_C, ID_D)).andExpect(status().isOk());
+        orderList(token, "Terror", orderBody(ID_B, ID_A)).andExpect(status().isOk());
+
+        assertThat(syncedLists(token)).isEqualTo(before);
+    }
+
+    @Test
+    void itemsWithoutAnImdbIdCanBeOrdered() throws Exception {
+        String token = registerAndGetAccessToken("order-other-id@example.com");
+        String other = item("tmdb:603", "Other");
+        syncLists(token, "{\"watch_list\":[" + ITEM_A + "," + other + "],"
+                + "\"lists\":[{\"name\":\"Terror\",\"items\":[" + ITEM_A + "," + ITEM_B + "," + other + "]}]}");
+
+        JsonNode afterWatchList = json(orderWatchList(token, orderBody("tmdb:603", ID_A)));
+        JsonNode afterList = json(orderList(token, "Terror", orderBody(ID_B, "tmdb:603", ID_A)));
+
+        assertThat(afterWatchList.get("watchList")).isEqualTo(objectMapper.readTree("[" + other + "," + ITEM_A + "]"));
+        assertThat(afterList.at("/lists/0/items")).isEqualTo(
+                objectMapper.readTree("[" + ITEM_B + "," + other + "," + ITEM_A + "]"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"{}", "{\"ids\":null}", "{\"ids\":[\"tt0000001\",null]}", "{\"ids\":[\"tt0000001\",\"\"]}"})
+    void invalidOrderReturnsBadRequestAndChangesNothing(String requestBody) throws Exception {
+        String token = registerAndGetAccessToken("order-invalid@example.com");
+        syncLists(token, "{\"watch_list\":[" + ITEM_B + "," + ITEM_A + "],\"lists\":[" + TERROR + "]}");
+        JsonNode before = syncedLists(token);
+
+        orderWatchList(token, requestBody).andExpect(status().isBadRequest());
+        orderList(token, "Terror", requestBody).andExpect(status().isBadRequest());
+
+        assertThat(syncedLists(token)).isEqualTo(before);
+    }
+
+    @Test
     void callsThatChangeNothingWriteNothing() throws Exception {
         String token = registerAndGetAccessToken("no-change@example.com");
 
         perform(token, delete(WATCH_LIST_ITEM, ID_A)).andExpect(status().isOk());
+        orderWatchList(token, orderBody(ID_A)).andExpect(status().isOk());
         assertThat(userSyncRepository.count()).isZero();
 
         syncLists(token, "{\"lists\":[" + TERROR + ",{\"name\":\"Natal\"}]}");
@@ -429,6 +504,9 @@ class ListsIntegrationTest {
         perform(token, delete(LIST_ITEM, ID_D, "Natal")).andExpect(status().isOk());
         renameList(token, "Terror", "Terror").andExpect(status().isOk());
         renameList(token, "Terror", " Terror ").andExpect(status().isOk());
+        orderWatchList(token, orderBody(ID_A)).andExpect(status().isOk());
+        orderList(token, "Terror", orderBody(ID_B, ID_A)).andExpect(status().isOk());
+        orderList(token, "Natal", orderBody(ID_A)).andExpect(status().isOk());
 
         assertThat(syncedLists(token)).isEqualTo(before);
     }
@@ -594,7 +672,8 @@ class ListsIntegrationTest {
                 renameList(token, name, "Another"),
                 deleteList(token, name),
                 putListItem(token, name, ID_A, body("Title A")),
-                perform(token, delete(LIST_ITEM, ID_A, name)));
+                perform(token, delete(LIST_ITEM, ID_A, name)),
+                orderList(token, name, orderBody(ID_A)));
 
         for (ResultActions call : calls) {
             call.andExpect(status().isNotFound()).andExpect(jsonPath("$.status").value(404));
@@ -680,6 +759,18 @@ class ListsIntegrationTest {
 
     private ResultActions putWatchListItem(String token, String id, String requestBody) throws Exception {
         return perform(token, withBody(put(WATCH_LIST_ITEM, id), requestBody));
+    }
+
+    private String orderBody(String... ids) throws Exception {
+        return objectMapper.writeValueAsString(Map.of("ids", List.of(ids)));
+    }
+
+    private ResultActions orderList(String token, String name, String requestBody) throws Exception {
+        return perform(token, withBody(put(LIST_ORDER, name), requestBody));
+    }
+
+    private ResultActions orderWatchList(String token, String requestBody) throws Exception {
+        return perform(token, withBody(put(WATCH_LIST_ORDER), requestBody));
     }
 
     private JsonNode getLists(String token) throws Exception {

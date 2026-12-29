@@ -44,3 +44,8 @@ export function addToList(name, id, item) {
 export function removeFromList(name, id) {
   return enqueue(() => readLists(apiClient.delete(getItemPath(name, id))))
 }
+
+export function orderList(name, ids) {
+  // In the path, "order" takes the place of the ID of a title.
+  return enqueue(() => readLists(apiClient.put(getItemPath(name, 'order'), { ids })))
+}

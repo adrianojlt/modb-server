@@ -17,6 +17,7 @@ import pt.adrianojlt.modb.auth.security.AuthenticatedUser;
 import pt.adrianojlt.modb.sync.dto.FavoriteRequest;
 import pt.adrianojlt.modb.sync.dto.ListNameRequest;
 import pt.adrianojlt.modb.sync.dto.ListsResponse;
+import pt.adrianojlt.modb.sync.dto.TitleOrderRequest;
 import pt.adrianojlt.modb.sync.service.ListsService;
 
 /** The name of a list goes in the query: Spring Security refuses some of its characters in a path. */
@@ -57,6 +58,14 @@ public class ListsController {
         return ResponseEntity.ok(listsService.deleteList(principal.getUserId(), name));
     }
 
+    @PutMapping("/items/order")
+    public ResponseEntity<ListsResponse> orderListItems(
+            @AuthenticationPrincipal AuthenticatedUser principal,
+            @RequestParam String name,
+            @Valid @RequestBody TitleOrderRequest request) {
+        return ResponseEntity.ok(listsService.orderListItems(principal.getUserId(), name, request.ids()));
+    }
+
     @PutMapping("/items/{id}")
     public ResponseEntity<ListsResponse> putListItem(
             @AuthenticationPrincipal AuthenticatedUser principal,
@@ -78,6 +87,13 @@ public class ListsController {
             @PathVariable String id,
             @RequestParam String name) {
         return ResponseEntity.ok(listsService.deleteListItem(principal.getUserId(), name, id));
+    }
+
+    @PutMapping("/watch-list/order")
+    public ResponseEntity<ListsResponse> orderWatchListItems(
+            @AuthenticationPrincipal AuthenticatedUser principal,
+            @Valid @RequestBody TitleOrderRequest request) {
+        return ResponseEntity.ok(listsService.orderWatchListItems(principal.getUserId(), request.ids()));
     }
 
     @PutMapping("/watch-list/{id}")

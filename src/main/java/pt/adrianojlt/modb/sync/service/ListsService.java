@@ -126,6 +126,17 @@ public class ListsService {
         return update(userId, content -> deleteItem(content, WATCH_LIST_FIELD, id));
     }
 
+    @Transactional
+    public ListsResponse orderListItems(Long userId, String name, List<String> ids) {
+        return update(userId, content -> requireLists(content, name)
+                .forEach(list -> orderItems(list, ITEMS_FIELD, ids)));
+    }
+
+    @Transactional
+    public ListsResponse orderWatchListItems(Long userId, List<String> ids) {
+        return update(userId, content -> orderItems(content, WATCH_LIST_FIELD, ids));
+    }
+
     /** Writes the section only when the change made a difference. */
     private ListsResponse update(Long userId, Consumer<ObjectNode> change) {
         ObjectNode content = toContent(syncService.findPayloadForUpdate(userId, SyncSection.LISTS));
@@ -208,6 +219,15 @@ public class ListsService {
 
         if (others.size() < stored.size()) {
             owner.set(field, others);
+        }
+    }
+
+    private void orderItems(ObjectNode owner, String field, List<String> ids) {
+        ArrayNode stored = TitleItems.arrayOrEmpty(owner.path(field));
+        ArrayNode ordered = TitleItems.inOrder(stored, ids);
+
+        if (!ordered.equals(stored)) {
+            owner.set(field, ordered);
         }
     }
 
