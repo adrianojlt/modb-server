@@ -218,7 +218,7 @@ export default function LibraryPage() {
             <TitleGrid
               items={activeTab.items}
               library={library}
-              onPlay={(item) => library.playItem(item, playbackOverride)}
+              onPlay={(item) => library.playItem(item)}
             />
           ) : (
             // The key ends a drag when the user goes to another list.
@@ -227,7 +227,7 @@ export default function LibraryPage() {
               items={library.getShownItems(activeTab)}
               library={library}
               onOrder={(ids) => library.saveOrder(activeTab, ids)}
-              onPlay={(item) => library.playItem(item, playbackOverride)}
+              onPlay={(item) => library.playItem(item)}
             />
           )}
         </>

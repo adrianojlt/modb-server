@@ -2,6 +2,7 @@ import DeleteListDialog from './DeleteListDialog.jsx'
 import EpisodeDialog from './EpisodeDialog.jsx'
 import ListNameDialog from './ListNameDialog.jsx'
 import ListsDialog from './ListsDialog.jsx'
+import MovieDialog from './MovieDialog.jsx'
 
 /** The messages and the dialogs of `useLibrary`. The error goes in the dialog that is open, if any. */
 export default function LibraryActions({
@@ -14,8 +15,10 @@ export default function LibraryActions({
   onListSaved,
   onListDeleted,
 }) {
-  const { listsItem, seriesItem, nameRequest, deletingName, errorMessage } = library
-  const dialogOpen = Boolean(listsItem || seriesItem || nameRequest || deletingName !== null)
+  const { listsItem, movieItem, seriesItem, nameRequest, deletingName, errorMessage } = library
+  const dialogOpen = Boolean(
+    listsItem || movieItem || seriesItem || nameRequest || deletingName !== null,
+  )
 
   const close = (setDialog) => () => {
     library.clearError()
@@ -51,6 +54,22 @@ export default function LibraryActions({
           errorMessage={nameRequest ? '' : errorMessage}
           fallbackRef={fallbackRef}
           onClose={close(library.setListsItem)}
+        />
+      )}
+
+      {movieItem && (
+        <MovieDialog
+          item={movieItem}
+          playing={library.isPlaying(movieItem)}
+          sources={playbackSources}
+          sourceKey={playbackSource}
+          onSourceChange={onPlaybackSourceChange}
+          fallbackRef={fallbackRef}
+          onPlay={() => library.playMovie(movieItem, playbackOverride)}
+          onClose={() => {
+            library.clearError()
+            library.setMovieItem(null)
+          }}
         />
       )}
 

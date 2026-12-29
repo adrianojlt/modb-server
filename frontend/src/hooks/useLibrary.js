@@ -78,6 +78,7 @@ export function useLibrary() {
   const [pendingOrder, setPendingOrder] = useState(null)
 
   const [listsItem, setListsItem] = useState(null)
+  const [movieItem, setMovieItem] = useState(null)
   const [seriesItem, setSeriesItem] = useState(null)
   // { item } to create a list with a title, { name } to rename one, or {} to create an empty one.
   const [nameRequest, setNameRequest] = useState(null)
@@ -193,39 +194,8 @@ export function useLibrary() {
     setPlayingKeys(new Set(playingRef.current))
   }
 
-  const playMovie = async (item, source) => {
-    const key = getTitleKey(item)
-
-    if (playingRef.current.has(key)) {
-      return false
-    }
-
-    setErrorMessage('')
-    setAnnouncement('')
-
-    const tab = openPlaybackTab()
-    if (!tab) {
-      setErrorMessage(POPUP_BLOCKED_MESSAGE)
-      return false
-    }
-
-    setPlaying(key, true)
-    try {
-      const response = await getMoviePlayback(item.id, source)
-      navigatePlaybackTab(tab, response.url)
-      setAnnouncement(`A abrir o vídeo em ${response.sourceLabel}.`)
-      return true
-    } catch (error) {
-      tab.close()
-      setErrorMessage(mapPlaybackError(error, MOVIE_NOT_FOUND_MESSAGE))
-      return false
-    } finally {
-      setPlaying(key, false)
-    }
-  }
-
   /** Opens the tab at once, as a click of the dialog. Answers the result, or null for a repeated click. */
-  const playEpisode = async (item, season, episode, source) => {
+  const requestPlayback = async (item, request, notFoundMessage) => {
     const key = getTitleKey(item)
 
     if (playingRef.current.has(key)) {
@@ -242,27 +212,41 @@ export function useLibrary() {
 
     setPlaying(key, true)
     try {
-      const response = await getSeriesPlayback(item.id, season, episode, source)
+      const response = await request()
       navigatePlaybackTab(tab, response.url)
       setAnnouncement(`A abrir o vídeo em ${response.sourceLabel}.`)
       return { ok: true }
     } catch (error) {
       tab.close()
-      return { ok: false, errorMessage: mapPlaybackError(error, EPISODE_NOT_FOUND_MESSAGE) }
+      return { ok: false, errorMessage: mapPlaybackError(error, notFoundMessage) }
     } finally {
       setPlaying(key, false)
     }
   }
 
-  const playItem = (item, source) => {
-    if (item.type !== 'series') {
-      return playMovie(item, source)
-    }
+  const playMovie = (item, source) =>
+    requestPlayback(
+      item,
+      () => getMoviePlayback(item.id, source),
+      MOVIE_NOT_FOUND_MESSAGE,
+    )
 
+  const playEpisode = (item, season, episode, source) =>
+    requestPlayback(
+      item,
+      () => getSeriesPlayback(item.id, season, episode, source),
+      EPISODE_NOT_FOUND_MESSAGE,
+    )
+
+  const playItem = (item) => {
     setErrorMessage('')
     setAnnouncement('')
-    setSeriesItem(item)
-    return true
+
+    if (item.type === 'series') {
+      setSeriesItem(item)
+    } else {
+      setMovieItem(item)
+    }
   }
 
   /** Whether the title is in one of the lists. */
@@ -382,6 +366,7 @@ export function useLibrary() {
     favorites,
     lists,
     listsItem,
+    movieItem,
     seriesItem,
     nameRequest,
     deletingName,
@@ -398,6 +383,7 @@ export function useLibrary() {
     toggleFavorite,
     openLists,
     playItem,
+    playMovie,
     playEpisode,
     setInList,
     getShownItems,
@@ -405,6 +391,7 @@ export function useLibrary() {
     saveName,
     confirmDelete,
     setListsItem,
+    setMovieItem,
     setSeriesItem,
     setNameRequest,
     setDeletingName,
