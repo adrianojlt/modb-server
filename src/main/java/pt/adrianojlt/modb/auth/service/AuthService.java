@@ -84,7 +84,7 @@ public class AuthService {
                 null,
                 passwordHash,
                 normalizeOptional(request.displayName()),
-                UserRole.USER,
+                UserRole.PENDING,
                 now);
         User saved = userRepository.save(user);
         log.info("user_registered user_id={} role={}", saved.getId(), saved.getRole());

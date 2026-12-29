@@ -48,10 +48,12 @@ import pt.adrianojlt.modb.admin.dto.VersionBreakdownItem;
 import pt.adrianojlt.modb.admin.dto.VodHealthItem;
 import pt.adrianojlt.modb.auth.entity.AuthSession;
 import pt.adrianojlt.modb.auth.entity.User;
+import pt.adrianojlt.modb.auth.entity.UserRole;
 import pt.adrianojlt.modb.auth.repository.AuthSessionRepository;
 import pt.adrianojlt.modb.auth.repository.UserRepository;
 import pt.adrianojlt.modb.common.exception.AuthSessionNotFoundException;
 import pt.adrianojlt.modb.common.exception.InstallNotFoundException;
+import pt.adrianojlt.modb.common.exception.UserNotFoundException;
 import pt.adrianojlt.modb.sync.repository.UserSyncRepository;
 import pt.adrianojlt.modb.sync.repository.UserSyncRepository.UserSyncSummary;
 import pt.adrianojlt.modb.telemetry.entity.Install;
@@ -326,6 +328,19 @@ public class AdminService {
         log.info("admin_install_updated install_id={} confirmed={}", installId, install.isConfirmed());
 
         return toInstallDetail(install);
+    }
+
+    @Transactional
+    public void approveUser(Long userId) {
+        // The lock keeps a sync write that runs at the same time from putting the old role back.
+        User user = userRepository.findForUpdateById(userId)
+                .orElseThrow(UserNotFoundException::new);
+
+        if (user.getRole() == UserRole.PENDING) {
+            user.approve();
+            userRepository.save(user);
+            log.info("admin_user_approved user_id={}", userId);
+        }
     }
 
     @Transactional

@@ -33,6 +33,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.HttpExchange;
 
+import pt.adrianojlt.modb.auth.TestAccounts;
 import pt.adrianojlt.modb.auth.dto.RegisterRequest;
 import pt.adrianojlt.modb.auth.entity.User;
 import pt.adrianojlt.modb.auth.repository.AuthExchangeCodeRepository;
@@ -746,6 +747,7 @@ class PlaybackIntegrationTest {
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isCreated())
                 .andReturn();
+        TestAccounts.approve(userRepository, email);
 
         return objectMapper.readTree(result.getResponse().getContentAsString())
                 .get("accessToken")

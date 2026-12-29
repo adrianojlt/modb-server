@@ -737,7 +737,7 @@ class TelemetryAdminIntegrationTest {
 
         assertThat(viewerItem).isNotNull();
         assertThat(viewerItem.get("displayName").asText()).isEqualTo("Viewer");
-        assertThat(viewerItem.get("role").asText()).isEqualTo("USER");
+        assertThat(viewerItem.get("role").asText()).isEqualTo("PENDING");
         assertThat(viewerItem.get("syncedSectionsCount").asLong()).isEqualTo(2);
         assertThat(viewerItem.get("lastSyncAt").isTextual()).isTrue();
         assertThat(viewerItem.get("sessions")).hasSize(1);

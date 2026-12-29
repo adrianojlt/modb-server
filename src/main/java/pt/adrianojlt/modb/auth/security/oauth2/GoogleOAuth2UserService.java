@@ -68,7 +68,7 @@ public class GoogleOAuth2UserService {
             return userRepository.save(linked);
         }
 
-        UserRole role = adminRoleResolver.resolveRole(normalizedEmail, UserRole.USER);
+        UserRole role = adminRoleResolver.resolveRole(normalizedEmail, UserRole.PENDING);
         User created = new User(
                 normalizedEmail,
                 googleSub,

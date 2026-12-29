@@ -106,7 +106,7 @@ class AuthIntegrationTest {
                 .andExpect(jsonPath("$.refreshToken").isNotEmpty())
                 .andExpect(jsonPath("$.user.email").value("user@example.com"))
                 .andExpect(jsonPath("$.user.displayName").value("Jane Doe"))
-                .andExpect(jsonPath("$.user.role").value("USER"))
+                .andExpect(jsonPath("$.user.role").value("PENDING"))
                 .andReturn();
 
         JsonNode body = objectMapper.readTree(registerResult.getResponse().getContentAsString());
@@ -115,14 +115,14 @@ class AuthIntegrationTest {
         Claims claims = jwtService.parseClaims(accessToken);
         assertThat(claims.getSubject()).isEqualTo(body.get("user").get("id").asText());
         assertThat(claims.get(JwtService.CLAIM_EMAIL, String.class)).isEqualTo("user@example.com");
-        assertThat(claims.get(JwtService.CLAIM_ROLE, String.class)).isEqualTo("USER");
+        assertThat(claims.get(JwtService.CLAIM_ROLE, String.class)).isEqualTo("PENDING");
 
         mockMvc.perform(get("/api/auth/me")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.email").value("user@example.com"))
                 .andExpect(jsonPath("$.displayName").value("Jane Doe"))
-                .andExpect(jsonPath("$.role").value("USER"));
+                .andExpect(jsonPath("$.role").value("PENDING"));
     }
 
     @Test

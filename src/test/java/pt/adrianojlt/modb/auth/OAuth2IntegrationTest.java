@@ -288,7 +288,8 @@ class OAuth2IntegrationTest {
 
         assertThat(login.redirectUrl()).startsWith(CALLBACK_URL + "?code=");
         assertThat(login.redirectParams().getFirst("mobile_redirect")).isEqualTo("modb://auth");
-        assertThat(userRepository.findByGoogleSub("google-sub-789")).isPresent();
+        assertThat(userRepository.findByGoogleSub("google-sub-789").orElseThrow().getRole())
+                .isEqualTo(UserRole.PENDING);
 
         mockMvc.perform(post("/api/auth/exchange")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -297,7 +298,30 @@ class OAuth2IntegrationTest {
                                 "mobile",
                                 "Android Phone"))))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.user.email").value("new@example.com"));
+                .andExpect(jsonPath("$.user.email").value("new@example.com"))
+                .andExpect(jsonPath("$.user.role").value("PENDING"));
+    }
+
+    @Test
+    void firstGoogleLoginWithAdminEmailCreatesAdmin() throws Exception {
+        loginWithGoogle("google-sub-123", "admin@example.com", true, null);
+
+        assertThat(userRepository.findByGoogleSub("google-sub-123").orElseThrow().getRole())
+                .isEqualTo(UserRole.ADMIN);
+    }
+
+    @Test
+    void googleLoginDoesNotApproveAPendingAccount() throws Exception {
+        User pending = savePasswordUser("user@example.com", UserRole.PENDING);
+
+        loginWithGoogle("google-sub-456", "user@example.com", true, null);
+        User linked = userRepository.findByGoogleSub("google-sub-456").orElseThrow();
+        assertThat(linked.getId()).isEqualTo(pending.getId());
+        assertThat(linked.getRole()).isEqualTo(UserRole.PENDING);
+
+        loginWithGoogle("google-sub-456", "user@example.com", true, null);
+        assertThat(userRepository.findByGoogleSub("google-sub-456").orElseThrow().getRole())
+                .isEqualTo(UserRole.PENDING);
     }
 
     @ParameterizedTest

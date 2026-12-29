@@ -31,6 +31,7 @@ import org.springframework.test.web.servlet.ResultActions;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import pt.adrianojlt.modb.auth.TestAccounts;
 import pt.adrianojlt.modb.auth.dto.RegisterRequest;
 import pt.adrianojlt.modb.auth.entity.User;
 import pt.adrianojlt.modb.auth.repository.AuthExchangeCodeRepository;
@@ -453,6 +454,7 @@ class SyncIntegrationTest {
     @Test
     void oldBaseVersionIsRefusedUntilTheAppSendsTheNewOne() throws Exception {
         String token = registerAndGetAccessToken("stale@example.com");
+        TestAccounts.approve(userRepository, "stale@example.com");
         long appVersion = writtenAt(putSection(token, "favorites", APP_ITEMS, null));
 
         changeFavoritesOnTheWeb(token);
@@ -482,6 +484,7 @@ class SyncIntegrationTest {
     @ValueSource(strings = "null")
     void withoutBaseVersionTheLastWriteWins(String baseUpdatedAt) throws Exception {
         String token = registerAndGetAccessToken("old-app@example.com");
+        TestAccounts.approve(userRepository, "old-app@example.com");
         putSection(token, "favorites", APP_ITEMS, null).andExpect(status().isOk());
         changeFavoritesOnTheWeb(token);
 

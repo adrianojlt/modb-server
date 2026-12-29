@@ -51,6 +51,8 @@ public class SecurityConfig {
     private static final String OAUTH2_AUTHORIZATION_PATTERN = "/api/oauth2/authorization/**";
     private static final String OAUTH2_CALLBACK_URI = "/api/login/oauth2/code/*";
     private static final String OAUTH2_CALLBACK_PATTERN = "/api/login/oauth2/code/**";
+    // What the app needs, so it also works for an account that is still waiting for approval.
+    private static final String[] ANY_ACCOUNT_PATH_PATTERNS = {"/api/auth/**", "/api/sync/**"};
     private static final String[] PUBLIC_POST_ENDPOINTS = {
             "/api/events",
             "/api/auth/register",
@@ -103,7 +105,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, PUBLIC_POST_ENDPOINTS).permitAll()
                         .requestMatchers(OAUTH2_AUTHORIZATION_PATTERN, OAUTH2_CALLBACK_PATTERN).permitAll()
                         .requestMatchers(ADMIN_PATH_PATTERN).hasRole(UserRole.ADMIN.name())
-                        .anyRequest().authenticated())
+                        .requestMatchers(ANY_ACCOUNT_PATH_PATTERNS).authenticated()
+                        .anyRequest().hasAnyRole(UserRole.USER.name(), UserRole.ADMIN.name()))
                 .exceptionHandling(exceptions -> exceptions
                         .authenticationEntryPoint((request, response, ex) ->
                                 writeErrorResponse(request, response, HttpStatus.UNAUTHORIZED, "Unauthorized"))

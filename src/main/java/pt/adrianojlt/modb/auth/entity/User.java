@@ -98,6 +98,10 @@ public class User {
         this.lastSeenAt = seenAt;
     }
 
+    public void approve() {
+        this.role = UserRole.USER;
+    }
+
     public void promoteToAdmin() {
         this.role = UserRole.ADMIN;
     }

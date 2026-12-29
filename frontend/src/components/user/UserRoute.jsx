@@ -2,10 +2,11 @@ import { Navigate, Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext.jsx'
 import PortalShell from '../PortalShell.jsx'
 import Spinner from '../Spinner.jsx'
+import PendingApproval from './PendingApproval.jsx'
 
 export default function UserRoute() {
   const location = useLocation()
-  const { isAuthenticated, loading } = useAuth()
+  const { user, isAuthenticated, loading } = useAuth()
 
   if (loading) {
     return (
@@ -26,6 +27,10 @@ export default function UserRoute() {
 
     const returnTo = `${location.pathname}${location.search}`
     return <Navigate to={`/login?returnTo=${encodeURIComponent(returnTo)}`} replace />
+  }
+
+  if (user.role === 'PENDING') {
+    return <PendingApproval />
   }
 
   return <Outlet />

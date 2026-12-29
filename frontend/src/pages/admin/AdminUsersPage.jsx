@@ -12,6 +12,13 @@ import {
 
 const PAGE_SIZE = 50
 
+const ROLE_BADGE_STYLES = {
+  ADMIN: 'border-accent/30 bg-accent/15 text-accent',
+  // Dashed and without fill, because the warning and the accent colors are both yellow.
+  PENDING: 'border-dashed border-warning bg-transparent text-warning',
+  USER: 'border-border-strong bg-canvas text-text-muted',
+}
+
 function parsePage(rawPage) {
   const parsed = Number.parseInt(rawPage ?? '', 10)
   return Number.isFinite(parsed) && parsed >= 0 ? parsed : 0
@@ -28,6 +35,8 @@ export default function AdminUsersPage() {
 
   const [confirmSessionId, setConfirmSessionId] = useState(null)
   const [revokingSessionId, setRevokingSessionId] = useState(null)
+  const [confirmApprovalUserId, setConfirmApprovalUserId] = useState(null)
+  const [approvingUserId, setApprovingUserId] = useState(null)
   const [actionError, setActionError] = useState('')
 
   useEffect(() => {
@@ -104,6 +113,26 @@ export default function AdminUsersPage() {
     }
   }
 
+  const handleConfirmApproval = async (userId) => {
+    setApprovingUserId(userId)
+    setActionError('')
+
+    try {
+      await apiClient.post(`/admin/users/${userId}/approve`)
+      setData((prev) => ({
+        ...prev,
+        items: prev.items.map((user) =>
+          user.id === userId ? { ...user, role: 'USER' } : user,
+        ),
+      }))
+      setConfirmApprovalUserId(null)
+    } catch (error) {
+      setActionError(error?.message || 'Não foi possível aprovar a conta. Tenta novamente.')
+    } finally {
+      setApprovingUserId(null)
+    }
+  }
+
   const goToPage = (nextPage) => {
     const clamped = Math.max(0, nextPage)
     const next = new URLSearchParams(searchParams)
@@ -174,7 +203,7 @@ export default function AdminUsersPage() {
         </div>
       )}
 
-      {/* Session revocation error banner */}
+      {/* Error banner of the actions on a row */}
       {actionError && (
         <div
           role="alert"
@@ -219,7 +248,9 @@ export default function AdminUsersPage() {
                 {items.map((user) => {
                   const sessions = user.sessions ?? []
                   const installs = user.installs ?? []
-                  const isAdminRole = user.role === 'ADMIN'
+                  const isPending = user.role === 'PENDING'
+                  const isConfirmingApproval = confirmApprovalUserId === user.id
+                  const isApproving = approvingUserId === user.id
 
                   return (
                     <tr key={user.id} className="transition-colors hover:bg-surface-elevated/40">
@@ -238,13 +269,46 @@ export default function AdminUsersPage() {
                       <td className="whitespace-nowrap px-3 py-4">
                         <span
                           className={`inline-flex rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
-                            isAdminRole
-                              ? 'border-accent/30 bg-accent/15 text-accent'
-                              : 'border-border-strong bg-canvas text-text-muted'
+                            ROLE_BADGE_STYLES[user.role]
                           }`}
                         >
-                          {user.role}
+                          {isPending ? 'Pendente' : user.role}
                         </span>
+                        {isPending && (
+                          <div className="mt-2 flex items-center gap-1.5">
+                            {isConfirmingApproval ? (
+                              <>
+                                <button
+                                  type="button"
+                                  disabled={isApproving}
+                                  onClick={() => handleConfirmApproval(user.id)}
+                                  className="cursor-pointer rounded-lg bg-accent px-2.5 py-1 text-[11px] font-semibold text-on-accent transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-60"
+                                >
+                                  {isApproving ? 'A aprovar...' : 'Confirmar'}
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={isApproving}
+                                  onClick={() => setConfirmApprovalUserId(null)}
+                                  className="cursor-pointer rounded-lg border border-border px-2.5 py-1 text-[11px] font-medium text-text-muted transition-colors hover:border-border-strong hover:text-text disabled:cursor-not-allowed disabled:opacity-60"
+                                >
+                                  Cancelar
+                                </button>
+                              </>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setActionError('')
+                                  setConfirmApprovalUserId(user.id)
+                                }}
+                                className="cursor-pointer rounded-lg border border-accent/30 bg-accent/10 px-2.5 py-1 text-[11px] font-semibold text-accent transition-colors hover:bg-accent/20"
+                              >
+                                Aprovar
+                              </button>
+                            )}
+                          </div>
+                        )}
                       </td>
 
                       <td className="whitespace-nowrap px-3 py-4">

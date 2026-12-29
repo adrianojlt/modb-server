@@ -16,6 +16,7 @@ import org.springframework.test.web.servlet.MvcResult;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import pt.adrianojlt.modb.auth.TestAccounts;
 import pt.adrianojlt.modb.auth.dto.RegisterRequest;
 import pt.adrianojlt.modb.auth.repository.AuthExchangeCodeRepository;
 import pt.adrianojlt.modb.auth.repository.AuthSessionRepository;
@@ -115,6 +116,7 @@ class TitleSearchNotConfiguredIntegrationTest {
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isCreated())
                 .andReturn();
+        TestAccounts.approve(userRepository, email);
 
         return objectMapper.readTree(result.getResponse().getContentAsString())
                 .get("accessToken")
