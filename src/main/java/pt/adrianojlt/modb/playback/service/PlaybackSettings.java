@@ -26,12 +26,19 @@ public record PlaybackSettings(
     }
 
     public static PlaybackSettings from(JsonNode payload) {
+        return from(payload, null);
+    }
+
+    public static PlaybackSettings from(JsonNode payload, PlaybackSource requestedSource) {
         if (payload == null || !payload.isObject()) {
-            return defaults();
+            PlaybackSource source = requestedSource == null ? PlaybackSource.VIDSRC : requestedSource;
+
+            return new PlaybackSettings(source, SubtitleLanguage.PT_BR, source.defaultConfig());
         }
 
-        PlaybackSource source = PlaybackSource.findByKey(payload.path(SOURCE_FIELD).textValue())
+        PlaybackSource configuredSource = PlaybackSource.findByKey(payload.path(SOURCE_FIELD).textValue())
                 .orElse(PlaybackSource.VIDSRC);
+        PlaybackSource source = requestedSource == null ? configuredSource : requestedSource;
         SubtitleLanguage subtitles = SubtitleLanguage.findByKey(payload.path(SUBTITLES_FIELD).textValue())
                 .orElse(SubtitleLanguage.PT_BR);
         Map<PlaybackSource, SourceConfig> configs = parseConfigs(payload.path(SOURCE_CONFIGS_FIELD));

@@ -1,6 +1,7 @@
 package pt.adrianojlt.modb.playback.service;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 
@@ -13,6 +14,8 @@ import com.fasterxml.jackson.databind.JsonNode;
 import pt.adrianojlt.modb.common.exception.TitleNotFoundException;
 import pt.adrianojlt.modb.common.exception.TitleSearchNotConfiguredException;
 import pt.adrianojlt.modb.playback.dto.EpisodeItem;
+import pt.adrianojlt.modb.playback.dto.PlaybackSourceItem;
+import pt.adrianojlt.modb.playback.dto.PlaybackSourcesResponse;
 import pt.adrianojlt.modb.playback.dto.PlaybackUrlResponse;
 import pt.adrianojlt.modb.playback.dto.SeasonItem;
 import pt.adrianojlt.modb.playback.dto.SeriesEpisodesResponse;
@@ -40,8 +43,20 @@ public class PlaybackService {
         this.syncService = syncService;
     }
 
-    public PlaybackUrlResponse getMovieUrl(Long userId, String imdbId) {
-        PlaybackSettings settings = loadSettings(userId);
+    public PlaybackSourcesResponse getSources(Long userId) {
+        PlaybackSettings settings = loadSettings(userId, null);
+        List<PlaybackSourceItem> sources = Arrays.stream(PlaybackSource.values())
+                .map(source -> new PlaybackSourceItem(source.key(), source.label()))
+                .toList();
+
+        return new PlaybackSourcesResponse(
+                settings.source().key(),
+                settings.source().label(),
+                sources);
+    }
+
+    public PlaybackUrlResponse getMovieUrl(Long userId, String imdbId, String sourceKey) {
+        PlaybackSettings settings = loadSettings(userId, sourceKey);
         String id = imdbId;
 
         if (!settings.source().isVidSrc()) {
@@ -54,8 +69,13 @@ public class PlaybackService {
         return new PlaybackUrlResponse(url, settings.source().key(), settings.source().label());
     }
 
-    public PlaybackUrlResponse getEpisodeUrl(Long userId, String imdbId, int season, int episode) {
-        PlaybackSettings settings = loadSettings(userId);
+    public PlaybackUrlResponse getEpisodeUrl(
+            Long userId,
+            String imdbId,
+            int season,
+            int episode,
+            String sourceKey) {
+        PlaybackSettings settings = loadSettings(userId, sourceKey);
         String id = imdbId;
 
         if (!settings.source().isVidSrc()) {
@@ -68,8 +88,8 @@ public class PlaybackService {
         return new PlaybackUrlResponse(url, settings.source().key(), settings.source().label());
     }
 
-    public SeriesSeasonsResponse getSeasons(Long userId, String imdbId) {
-        PlaybackSettings settings = loadSettings(userId);
+    public SeriesSeasonsResponse getSeasons(Long userId, String imdbId, String sourceKey) {
+        PlaybackSettings settings = loadSettings(userId, sourceKey);
         requireTmdbConfigured();
 
         long tmdbId = resolveTmdbId(imdbId, TitleType.SERIES);
@@ -95,8 +115,12 @@ public class PlaybackService {
                 List.copyOf(seasons));
     }
 
-    public SeriesEpisodesResponse getEpisodes(Long userId, String imdbId, int season) {
-        PlaybackSettings settings = loadSettings(userId);
+    public SeriesEpisodesResponse getEpisodes(
+            Long userId,
+            String imdbId,
+            int season,
+            String sourceKey) {
+        PlaybackSettings settings = loadSettings(userId, sourceKey);
         requireTmdbConfigured();
 
         long tmdbId = resolveTmdbId(imdbId, TitleType.SERIES);
@@ -124,15 +148,19 @@ public class PlaybackService {
                 List.copyOf(episodes));
     }
 
-    private PlaybackSettings loadSettings(Long userId) {
+    private PlaybackSettings loadSettings(Long userId, String sourceKey) {
+        PlaybackSource requestedSource = sourceKey == null
+                ? null
+                : PlaybackSource.findByKey(sourceKey).orElse(null);
+
         try {
             return syncService.findPayload(userId, SyncSection.SETTINGS)
-                    .map(PlaybackSettings::from)
-                    .orElseGet(PlaybackSettings::defaults);
+                    .map(payload -> PlaybackSettings.from(payload, requestedSource))
+                    .orElseGet(() -> PlaybackSettings.from(null, requestedSource));
         } catch (IllegalStateException ex) {
             log.warn("playback_settings_unreadable user_id={}", userId);
 
-            return PlaybackSettings.defaults();
+            return PlaybackSettings.from(null, requestedSource);
         }
     }
 

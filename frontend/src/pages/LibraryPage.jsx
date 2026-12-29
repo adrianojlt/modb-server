@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { apiClient } from '../api/client.js'
+import { getPlaybackSources } from '../api/playback.js'
 import Spinner from '../components/Spinner.jsx'
 import LibraryActions from '../components/user/LibraryActions.jsx'
 import LibraryTabs from '../components/user/LibraryTabs.jsx'
 import LoadError from '../components/user/LoadError.jsx'
 import SortableTitleGrid from '../components/user/SortableTitleGrid.jsx'
+import SourceSelect from '../components/user/SourceSelect.jsx'
 import TitleGrid from '../components/user/TitleGrid.jsx'
 import { useFocusFallback } from '../hooks/useFocusFallback.js'
 import { useLibrary } from '../hooks/useLibrary.js'
@@ -15,6 +17,11 @@ import {
   getLibraryEntries,
   getListPath,
 } from '../utils/libraryEntries.js'
+import {
+  FALLBACK_PLAYBACK_SOURCES,
+  getStoredPlaybackSource,
+  saveStoredPlaybackSource,
+} from '../utils/playback.js'
 
 function getTabs(favorites, lists, watched) {
   const fixedTabs = {
@@ -49,8 +56,37 @@ export default function LibraryPage() {
   const [refreshTick, setRefreshTick] = useState(0)
   const [watched, setWatched] = useState(null)
   const [loadFailed, setLoadFailed] = useState(false)
+  const [playbackSources, setPlaybackSources] = useState(FALLBACK_PLAYBACK_SOURCES)
+  const [configuredSource, setConfiguredSource] = useState('vidsrc')
+  const [storedSource, setStoredSource] = useState(() => getStoredPlaybackSource())
+  const [sourcesLoaded, setSourcesLoaded] = useState(false)
 
   const { favorites, lists, loadFavorites, loadLists } = library
+
+  useEffect(() => {
+    const controller = new AbortController()
+    const { signal } = controller
+
+    getPlaybackSources({ signal })
+      .then((response) => {
+        if (signal.aborted || !response) {
+          return
+        }
+
+        if (Array.isArray(response.sources) && response.sources.length > 0) {
+          setPlaybackSources(response.sources)
+        }
+        setConfiguredSource(response.source || 'vidsrc')
+        setSourcesLoaded(true)
+      })
+      .catch(() => {
+        if (!signal.aborted) {
+          setSourcesLoaded(true)
+        }
+      })
+
+    return () => controller.abort()
+  }, [])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -73,18 +109,42 @@ export default function LibraryPage() {
   const tabs = favorites && lists && watched ? getTabs(favorites, lists, watched) : null
   const activeTab = tabs && findActiveEntry(tabs, searchParams)
   const heading = activeTab && !loadFailed ? activeTab.label : 'Biblioteca'
+  const selectedSource = playbackSources.some((source) => source.key === storedSource)
+    ? storedSource
+    : playbackSources.some((source) => source.key === configuredSource)
+      ? configuredSource
+      : (playbackSources[0]?.key ?? 'vidsrc')
+  const playbackOverride = storedSource
+    ? storedSource
+    : sourcesLoaded && selectedSource !== configuredSource
+      ? selectedSource
+      : null
+
+  const changeSource = (key) => {
+    setStoredSource(key)
+    saveStoredPlaybackSource(key)
+  }
 
   return (
     <div className="space-y-6" {...focusProps}>
-      <div>
-        <h1
-          ref={headingRef}
-          tabIndex={-1}
-          className="break-words text-2xl font-bold tracking-tight text-text focus:outline-none"
-        >
-          {heading}
-        </h1>
-        <p className="mt-1 text-sm text-text-muted">A mesma biblioteca da aplicação MoDb.</p>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="min-w-0">
+          <h1
+            ref={headingRef}
+            tabIndex={-1}
+            className="break-words text-2xl font-bold tracking-tight text-text focus:outline-none"
+          >
+            {heading}
+          </h1>
+          <p className="mt-1 text-sm text-text-muted">A mesma biblioteca da aplicação MoDb.</p>
+        </div>
+        <div className="w-40 shrink-0">
+          <SourceSelect
+            value={selectedSource}
+            sources={playbackSources}
+            onChange={changeSource}
+          />
+        </div>
       </div>
 
       {loadFailed ? (
@@ -155,7 +215,11 @@ export default function LibraryPage() {
               </Link>
             </div>
           ) : activeTab.id === 'watched' ? (
-            <TitleGrid items={activeTab.items} library={library} onPlay={library.playItem} />
+            <TitleGrid
+              items={activeTab.items}
+              library={library}
+              onPlay={(item) => library.playItem(item, playbackOverride)}
+            />
           ) : (
             // The key ends a drag when the user goes to another list.
             <SortableTitleGrid
@@ -163,7 +227,7 @@ export default function LibraryPage() {
               items={library.getShownItems(activeTab)}
               library={library}
               onOrder={(ids) => library.saveOrder(activeTab, ids)}
-              onPlay={library.playItem}
+              onPlay={(item) => library.playItem(item, playbackOverride)}
             />
           )}
         </>
@@ -172,6 +236,10 @@ export default function LibraryPage() {
       <LibraryActions
         library={library}
         fallbackRef={headingRef}
+        playbackSources={playbackSources}
+        playbackSource={selectedSource}
+        playbackOverride={playbackOverride}
+        onPlaybackSourceChange={changeSource}
         onListSaved={(name) => {
           // The old name of a list leaves the history with it.
           navigate(getListPath(name), { replace: library.nameRequest?.name !== undefined })

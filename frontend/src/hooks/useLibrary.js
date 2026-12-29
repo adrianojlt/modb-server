@@ -193,7 +193,7 @@ export function useLibrary() {
     setPlayingKeys(new Set(playingRef.current))
   }
 
-  const playMovie = async (item) => {
+  const playMovie = async (item, source) => {
     const key = getTitleKey(item)
 
     if (playingRef.current.has(key)) {
@@ -211,7 +211,7 @@ export function useLibrary() {
 
     setPlaying(key, true)
     try {
-      const response = await getMoviePlayback(item.id)
+      const response = await getMoviePlayback(item.id, source)
       navigatePlaybackTab(tab, response.url)
       setAnnouncement(`A abrir o vídeo em ${response.sourceLabel}.`)
       return true
@@ -225,7 +225,7 @@ export function useLibrary() {
   }
 
   /** Opens the tab at once, as a click of the dialog. Answers the result, or null for a repeated click. */
-  const playEpisode = async (item, season, episode) => {
+  const playEpisode = async (item, season, episode, source) => {
     const key = getTitleKey(item)
 
     if (playingRef.current.has(key)) {
@@ -242,7 +242,7 @@ export function useLibrary() {
 
     setPlaying(key, true)
     try {
-      const response = await getSeriesPlayback(item.id, season, episode)
+      const response = await getSeriesPlayback(item.id, season, episode, source)
       navigatePlaybackTab(tab, response.url)
       setAnnouncement(`A abrir o vídeo em ${response.sourceLabel}.`)
       return { ok: true }
@@ -254,9 +254,9 @@ export function useLibrary() {
     }
   }
 
-  const playItem = (item) => {
+  const playItem = (item, source) => {
     if (item.type !== 'series') {
-      return playMovie(item)
+      return playMovie(item, source)
     }
 
     setErrorMessage('')

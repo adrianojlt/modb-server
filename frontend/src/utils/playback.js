@@ -1,3 +1,13 @@
+export const FALLBACK_PLAYBACK_SOURCES = [
+  { key: 'vidsrc', label: 'VidSrc' },
+  { key: 'vidcore', label: 'VidCore' },
+  { key: 'vidlink', label: 'VidLink' },
+  { key: 'vidnext', label: 'VidNext' },
+  { key: 'vidfast', label: 'VidFast' },
+]
+
+const PLAYBACK_SOURCE_STORAGE_KEY = 'modb.playback.source'
+
 export const POPUP_BLOCKED_MESSAGE =
   'O navegador bloqueou a nova janela. Permite pop-ups e tenta novamente.'
 export const MOVIE_NOT_FOUND_MESSAGE = 'Título não encontrado.'
@@ -41,5 +51,25 @@ export function navigatePlaybackTab(tab, url) {
     tab.location.href = url
   } else {
     tab.location = url
+  }
+}
+
+export function getStoredPlaybackSource() {
+  try {
+    const key = localStorage.getItem(PLAYBACK_SOURCE_STORAGE_KEY)
+
+    return FALLBACK_PLAYBACK_SOURCES.some((source) => source.key === key) ? key : null
+  } catch {
+    return null
+  }
+}
+
+export function saveStoredPlaybackSource(key) {
+  try {
+    if (key) {
+      localStorage.setItem(PLAYBACK_SOURCE_STORAGE_KEY, key)
+    }
+  } catch {
+    // Ignore storage errors if quota or privacy mode prevents writing.
   }
 }

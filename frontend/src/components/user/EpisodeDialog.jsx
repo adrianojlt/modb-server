@@ -8,6 +8,7 @@ import {
 import { formatTitleName } from '../../utils/titles.js'
 import Dialog from './Dialog.jsx'
 import DialogButton from './DialogButton.jsx'
+import SourceSelect from './SourceSelect.jsx'
 
 function getEpisodeLabel(episode) {
   const name = typeof episode.name === 'string' ? episode.name.trim() : ''
@@ -15,8 +16,17 @@ function getEpisodeLabel(episode) {
   return name ? `Episódio ${episode.number}: ${name}` : `Episódio ${episode.number}`
 }
 
-/** Chooses a season and an episode of a series, then opens its video in a new tab. */
-export default function EpisodeDialog({ item, playing, fallbackRef, onPlay, onClose }) {
+/** Chooses a source, a season and an episode of a series, then opens its video in a new tab. */
+export default function EpisodeDialog({
+  item,
+  playing,
+  sources = [],
+  sourceKey,
+  onSourceChange,
+  fallbackRef,
+  onPlay,
+  onClose,
+}) {
   const id = useId()
   const mountedRef = useRef(false)
   const episodesTokenRef = useRef(0)
@@ -124,6 +134,17 @@ export default function EpisodeDialog({ item, playing, fallbackRef, onPlay, onCl
   const episodesReady = Array.isArray(episodes) && episodes.length > 0
   const busy = loading !== null || submitting || playing
   const controlsDisabled = busy || !seasonsReady || !episodesReady
+  const currentSourceLabel =
+    sources.find((source) => source.key === sourceKey)?.label ?? sourceLabel
+
+  const handleSourceChange = (nextSource) => {
+    if (controlsDisabled) {
+      return
+    }
+
+    setPlayError('')
+    onSourceChange?.(nextSource)
+  }
 
   const handleSeasonChange = (event) => {
     if (controlsDisabled) {
@@ -194,7 +215,21 @@ export default function EpisodeDialog({ item, playing, fallbackRef, onPlay, onCl
       fallbackRef={fallbackRef}
       onClose={onClose}
     >
-      {sourceLabel && <p className="text-sm text-text-muted">{`Fonte: ${sourceLabel}`}</p>}
+      {sources.length > 0 ? (
+        <div>
+          <SourceSelect
+            value={sourceKey}
+            sources={sources}
+            disabled={controlsDisabled}
+            onChange={handleSourceChange}
+          />
+          <span className="sr-only" aria-hidden="true">{`Fonte: ${currentSourceLabel}`}</span>
+        </div>
+      ) : (
+        currentSourceLabel && (
+          <p className="text-sm text-text-muted">{`Fonte: ${currentSourceLabel}`}</p>
+        )
+      )}
 
       <div className="space-y-3">
         <div>

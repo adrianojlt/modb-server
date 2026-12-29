@@ -81,6 +81,19 @@ class PlaybackNotConfiguredIntegrationTest {
     }
 
     @Test
+    void sourcesEndpointAnswersWithoutTmdbKey() throws Exception {
+        String token = registerAndGetAccessToken("no-key-sources@example.com");
+
+        mockMvc.perform(get("/api/playback/sources")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.source").value("vidsrc"))
+                .andExpect(jsonPath("$.sources.length()").value(5));
+
+        assertThat(TMDB.requestCount()).isZero();
+    }
+
+    @Test
     void tmdbDependentPlaybackEndpointsAnswer503WithoutCallingTmdb() throws Exception {
         String token = registerAndGetAccessToken("no-key@example.com");
 

@@ -118,6 +118,7 @@ class PlaybackIntegrationTest {
     @Test
     void endpointsRejectRequestsWithoutToken() throws Exception {
         String[] urls = {
+                "/api/playback/sources",
                 "/api/playback/movie/tt0133093",
                 "/api/playback/series/tt0944947/seasons",
                 "/api/playback/series/tt0944947/seasons/1/episodes",
@@ -147,6 +148,112 @@ class PlaybackIntegrationTest {
                 }
                 """));
         assertThat(TMDB.requestCount()).isZero();
+    }
+
+    @Test
+    void sourcesEndpointListsSourcesAndCurrentSetting() throws Exception {
+        String token = registerAndGetAccessToken("sources@example.com");
+        JsonNode defaults = json(mockMvc.perform(
+                        authorized(get("/api/playback/sources"), token))
+                .andExpect(status().isOk()));
+
+        assertThat(defaults).isEqualTo(objectMapper.readTree("""
+                {
+                  "source": "vidsrc",
+                  "sourceLabel": "VidSrc",
+                  "sources": [
+                    {"key": "vidsrc", "label": "VidSrc"},
+                    {"key": "vidcore", "label": "VidCore"},
+                    {"key": "vidlink", "label": "VidLink"},
+                    {"key": "vidnext", "label": "VidNext"},
+                    {"key": "vidfast", "label": "VidFast"}
+                  ]
+                }
+                """));
+
+        putSettings(token, "{\"source\":\"vidnest\"}");
+        mockMvc.perform(authorized(get("/api/playback/sources"), token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.source").value("vidnext"))
+                .andExpect(jsonPath("$.sourceLabel").value("VidNext"));
+    }
+
+    @Test
+    void sourceParameterOverridesConfiguredSourceWithItsOwnConfig() throws Exception {
+        String token = registerAndGetAccessToken("override@example.com");
+        putSettings(token, """
+                {
+                  "source": "vidsrc",
+                  "subtitles": "en",
+                  "sourceConfigs": {
+                    "vidcore": {"baseUrl": "https://cdn.example/", "moviePath": "m/", "tvPath": "tv"}
+                  }
+                }
+                """);
+        TMDB.answer(200, FIND_RESPONSE);
+
+        assertPlaybackUrl(
+                token,
+                get(MOVIE_ENDPOINT, "tt0133093").param("source", "vidcore"),
+                "https://cdn.example/m/603?autoplay=1&no_ads=1",
+                "vidcore",
+                "VidCore");
+        assertPlaybackUrl(
+                token,
+                get(EPISODE_ENDPOINT, "tt0944947", "2", "3").param("source", "vidcore"),
+                "https://cdn.example/tv/1399/2/3?autoplay=1&no_ads=1",
+                "vidcore",
+                "VidCore");
+        assertPlaybackUrl(
+                token,
+                get(MOVIE_ENDPOINT, "tt0133093").param("source", "vidnest"),
+                "https://vidnext.pro/movie/603?autoplay=1",
+                "vidnext",
+                "VidNext");
+
+        int requestsBeforeVidSrc = TMDB.requestCount();
+
+        assertPlaybackUrl(
+                token,
+                get(MOVIE_ENDPOINT, "tt0133093").param("source", "vidsrc"),
+                "https://vidsrc.sh/embed/movie/tt0133093?autoplay=1&ds_lang=eng",
+                "vidsrc",
+                "VidSrc");
+        assertThat(TMDB.requestCount()).isEqualTo(requestsBeforeVidSrc);
+    }
+
+    @Test
+    void sourceParameterChangesSourceLabelOnSeasonsAndEpisodes() throws Exception {
+        String token = registerAndGetAccessToken("source-metadata@example.com");
+        TMDB.answerWith(exchange -> {
+            String path = exchange.getRequestURI().getPath();
+
+            if (path.equals("/3/find/tt0944947")) {
+                respondJson(
+                        exchange,
+                        200,
+                        "{\"movie_results\":[],\"tv_results\":[{\"id\":1399}]}");
+            } else if (path.equals("/3/tv/1399")) {
+                respondJson(exchange, 200, "{\"seasons\":[{\"season_number\":1,\"episode_count\":3}]}");
+            } else if (path.equals("/3/tv/1399/season/1")) {
+                respondJson(exchange, 200, "{\"episodes\":[{\"episode_number\":1,\"name\":\"Piloto\"}]}");
+            } else {
+                respondJson(exchange, 404, "{}");
+            }
+        });
+
+        mockMvc.perform(authorized(
+                        get(SEASONS_ENDPOINT, "tt0944947").param("source", "vidfast"),
+                        token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.source").value("vidfast"))
+                .andExpect(jsonPath("$.sourceLabel").value("VidFast"));
+        mockMvc.perform(authorized(
+                        get(EPISODES_ENDPOINT, "tt0944947", "1").param("source", "vidfast"),
+                        token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.source").value("vidfast"))
+                .andExpect(jsonPath("$.sourceLabel").value("VidFast"));
     }
 
     @Test
@@ -534,6 +641,12 @@ class PlaybackIntegrationTest {
         assertBadRequest(get(EPISODE_ENDPOINT, "tt0944947", "1", "-1"), token);
         assertBadRequest(get(EPISODE_ENDPOINT, "tt0944947", "abc", "1"), token);
         assertBadRequest(get(EPISODE_ENDPOINT, "tt0944947", "1", "abc"), token);
+        assertBadRequest(get(MOVIE_ENDPOINT, "tt0133093").param("source", "unknown"), token);
+        assertBadRequest(get(SEASONS_ENDPOINT, "tt0944947").param("source", "unknown"), token);
+        assertBadRequest(get(EPISODES_ENDPOINT, "tt0944947", "1").param("source", "unknown"), token);
+        assertBadRequest(
+                get(EPISODE_ENDPOINT, "tt0944947", "1", "1").param("source", "unknown"),
+                token);
         assertThat(TMDB.requestCount()).isZero();
     }
 

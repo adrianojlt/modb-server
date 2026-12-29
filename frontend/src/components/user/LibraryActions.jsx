@@ -4,7 +4,16 @@ import ListNameDialog from './ListNameDialog.jsx'
 import ListsDialog from './ListsDialog.jsx'
 
 /** The messages and the dialogs of `useLibrary`. The error goes in the dialog that is open, if any. */
-export default function LibraryActions({ library, fallbackRef, onListSaved, onListDeleted }) {
+export default function LibraryActions({
+  library,
+  fallbackRef,
+  playbackSources = [],
+  playbackSource = '',
+  playbackOverride = null,
+  onPlaybackSourceChange,
+  onListSaved,
+  onListDeleted,
+}) {
   const { listsItem, seriesItem, nameRequest, deletingName, errorMessage } = library
   const dialogOpen = Boolean(listsItem || seriesItem || nameRequest || deletingName !== null)
 
@@ -49,8 +58,13 @@ export default function LibraryActions({ library, fallbackRef, onListSaved, onLi
         <EpisodeDialog
           item={seriesItem}
           playing={library.isPlaying(seriesItem)}
+          sources={playbackSources}
+          sourceKey={playbackSource}
+          onSourceChange={onPlaybackSourceChange}
           fallbackRef={fallbackRef}
-          onPlay={(season, episode) => library.playEpisode(seriesItem, season, episode)}
+          onPlay={(season, episode) =>
+            library.playEpisode(seriesItem, season, episode, playbackOverride)
+          }
           onClose={() => {
             library.clearError()
             library.setSeriesItem(null)
