@@ -76,6 +76,7 @@ export default function LibraryActions({
       {seriesItem && (
         <EpisodeDialog
           item={seriesItem}
+          imdbId={library.getImdbId(seriesItem)}
           playing={library.isPlaying(seriesItem)}
           sources={playbackSources}
           sourceKey={playbackSource}

@@ -19,6 +19,7 @@ function getEpisodeLabel(episode) {
 /** Chooses a source, a season and an episode of a series, then opens its video in a new tab. */
 export default function EpisodeDialog({
   item,
+  imdbId,
   playing,
   sources = [],
   sourceKey,
@@ -63,7 +64,7 @@ export default function EpisodeDialog({
       setEpisodeNumber(null)
 
       try {
-        const response = await getSeasonEpisodes(item.id, nextSeason)
+        const response = await getSeasonEpisodes(imdbId, nextSeason)
         if (token !== episodesTokenRef.current || !mountedRef.current) {
           return
         }
@@ -82,7 +83,7 @@ export default function EpisodeDialog({
         setLoadError(mapPlaybackError(error, SEASON_NOT_FOUND_MESSAGE))
       }
     },
-    [item.id],
+    [imdbId],
   )
 
   const loadSeasons = useCallback(async () => {
@@ -98,7 +99,7 @@ export default function EpisodeDialog({
     setEpisodeNumber(null)
 
     try {
-      const response = await getSeriesSeasons(item.id)
+      const response = await getSeriesSeasons(imdbId)
       if (token !== seasonsTokenRef.current || !mountedRef.current) {
         return
       }
@@ -124,7 +125,7 @@ export default function EpisodeDialog({
       setFailedLoad('seasons')
       setLoadError(mapPlaybackError(error, SERIES_NOT_FOUND_MESSAGE))
     }
-  }, [item.id, loadEpisodes])
+  }, [imdbId, loadEpisodes])
 
   useEffect(() => {
     loadSeasons()

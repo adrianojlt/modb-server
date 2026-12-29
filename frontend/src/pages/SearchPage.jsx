@@ -4,10 +4,12 @@ import { apiClient } from '../api/client.js'
 import Spinner from '../components/Spinner.jsx'
 import LibraryActions from '../components/user/LibraryActions.jsx'
 import LoadError from '../components/user/LoadError.jsx'
+import SourceSelect from '../components/user/SourceSelect.jsx'
 import TitleGrid from '../components/user/TitleGrid.jsx'
 import TmdbNotice from '../components/user/TmdbNotice.jsx'
 import { useFocusFallback } from '../hooks/useFocusFallback.js'
 import { useLibrary } from '../hooks/useLibrary.js'
+import { usePlaybackSources } from '../hooks/usePlaybackSources.js'
 import { mapTitlesError } from '../utils/titles.js'
 
 const MAX_QUERY_LENGTH = 100
@@ -52,6 +54,7 @@ function getResultsMessage(items, page, totalPages, query) {
 export default function SearchPage() {
   const resultsRef = useRef(null)
   const library = useLibrary()
+  const playback = usePlaybackSources()
   const focusProps = useFocusFallback(resultsRef)
   const [searchParams, setSearchParams] = useSearchParams()
   const query = (searchParams.get('q') ?? '').trim()
@@ -151,12 +154,21 @@ export default function SearchPage() {
 
   return (
     <div className="space-y-6" {...focusProps}>
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-text">Pesquisar</h1>
-        <p className="mt-1 text-sm text-text-muted">
-          Procura filmes, séries e pessoas, e adiciona os títulos aos favoritos e às listas da
-          aplicação MoDb.
-        </p>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-2xl font-bold tracking-tight text-text">Pesquisar</h1>
+          <p className="mt-1 text-sm text-text-muted">
+            Procura filmes, séries e pessoas, e adiciona os títulos aos favoritos e às listas da
+            aplicação MoDb.
+          </p>
+        </div>
+        <div className="w-40 shrink-0">
+          <SourceSelect
+            value={playback.playbackSource}
+            sources={playback.playbackSources}
+            onChange={playback.onPlaybackSourceChange}
+          />
+        </div>
       </div>
 
       <div className="space-y-3">
@@ -245,7 +257,9 @@ export default function SearchPage() {
           />
         )}
 
-        {items.length > 0 && <TitleGrid items={items} library={library} />}
+        {items.length > 0 && (
+          <TitleGrid items={items} library={library} onPlay={(item) => library.playItem(item)} />
+        )}
 
         {data && (totalPages > 1 || page > 1) && (
           <nav
@@ -278,7 +292,7 @@ export default function SearchPage() {
 
       <TmdbNotice />
 
-      <LibraryActions library={library} fallbackRef={resultsRef} />
+      <LibraryActions library={library} fallbackRef={resultsRef} {...playback} />
     </div>
   )
 }

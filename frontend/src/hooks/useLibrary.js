@@ -31,6 +31,16 @@ import { getTitleKey, mapTitlesError, sortTitles } from '../utils/titles.js'
 const LIST_KEY = 'list'
 const ORDER_KEY = 'order'
 
+/** What to say when a search result has no IMDb ID, or when it cannot be asked for. */
+const ADD_ERRORS = {
+  missing: (title) => `"${title}" não pode ser adicionado, porque não tem ID do IMDb.`,
+  failed: (title) => `Não foi possível adicionar "${title}".`,
+}
+const PLAY_ERRORS = {
+  missing: (title) => `"${title}" não pode ser reproduzido, porque não tem ID do IMDb.`,
+  failed: (title) => `Não foi possível abrir "${title}".`,
+}
+
 function hasTitle(items, id) {
   return Boolean(id) && Boolean(items?.some((item) => item.id === id))
 }
@@ -66,7 +76,8 @@ function getNameError(error, name) {
 export function useLibrary() {
   const savingRef = useRef(new Set())
   const playingRef = useRef(new Set())
-  const requestedItemRef = useRef(null)
+  // The last dialog asked for, as only that one opens when its title is ready.
+  const dialogRequestRef = useRef(null)
 
   const { lists, setLists, loadLists } = useLists()
   const [favorites, setFavorites] = useState(null)
@@ -117,7 +128,7 @@ export function useLibrary() {
   const getImdbId = (item) => item.id ?? imdbIds[getTitleKey(item)]
 
   /** Asks for the IMDb ID of a search result only once. Null, with a message, when there is none. */
-  const findImdbId = async (item) => {
+  const findImdbId = async (item, errors) => {
     const knownId = getImdbId(item)
     if (knownId) {
       return knownId
@@ -129,11 +140,9 @@ export function useLibrary() {
         setImdbIds((current) => ({ ...current, [getTitleKey(item)]: response.imdbId }))
         return response.imdbId
       }
-      setErrorMessage(`"${item.title}" não pode ser adicionado, porque não tem ID do IMDb.`)
+      setErrorMessage(errors.missing(item.title))
     } catch (error) {
-      setErrorMessage(
-        `Não foi possível adicionar "${item.title}". ${mapTitlesError(error, 'Tenta novamente.')}`,
-      )
+      setErrorMessage(`${errors.failed(item.title)} ${mapTitlesError(error, 'Tenta novamente.')}`)
     }
     return null
   }
@@ -144,7 +153,7 @@ export function useLibrary() {
     const removing = isFavorite(item)
 
     return run(getTitleKey(item), async () => {
-      const id = await findImdbId(item)
+      const id = await findImdbId(item, ADD_ERRORS)
       if (!id) {
         return
       }
@@ -163,10 +172,11 @@ export function useLibrary() {
 
   const openLists = (item) =>
     run(getTitleKey(item), async () => {
-      requestedItemRef.current = item
+      const request = {}
+      dialogRequestRef.current = request
 
       if (!item.id) {
-        if (!(await findImdbId(item))) {
+        if (!(await findImdbId(item, ADD_ERRORS))) {
           return
         }
         // With the ID known, the star can show its state. Without this answer it still works.
@@ -180,7 +190,7 @@ export function useLibrary() {
       }
 
       // Another title can have been asked for while this one was loading.
-      if (requestedItemRef.current === item) {
+      if (dialogRequestRef.current === request) {
         setListsItem(item)
       }
     })
@@ -227,20 +237,37 @@ export function useLibrary() {
   const playMovie = (item, source) =>
     requestPlayback(
       item,
-      () => getMoviePlayback(item.id, source),
+      () => getMoviePlayback(getImdbId(item), source),
       MOVIE_NOT_FOUND_MESSAGE,
     )
 
   const playEpisode = (item, season, episode, source) =>
     requestPlayback(
       item,
-      () => getSeriesPlayback(item.id, season, episode, source),
+      () => getSeriesPlayback(getImdbId(item), season, episode, source),
       EPISODE_NOT_FOUND_MESSAGE,
     )
 
-  const playItem = (item) => {
+  /** Opens the dialog to play a title, once its IMDb ID is known. */
+  const playItem = async (item) => {
+    const key = getTitleKey(item)
+
+    if (playingRef.current.has(key)) {
+      return
+    }
+
+    const request = {}
+    dialogRequestRef.current = request
     setErrorMessage('')
     setAnnouncement('')
+
+    setPlaying(key, true)
+    const id = await findImdbId(item, PLAY_ERRORS)
+    setPlaying(key, false)
+
+    if (!id || dialogRequestRef.current !== request) {
+      return
+    }
 
     if (item.type === 'series') {
       setSeriesItem(item)
@@ -376,6 +403,7 @@ export function useLibrary() {
     savingOrder: savingKeys.has(ORDER_KEY),
     loadFavorites,
     loadLists,
+    getImdbId,
     isSaving: (item) => savingKeys.has(getTitleKey(item)),
     isPlaying: (item) => playingKeys.has(getTitleKey(item)),
     isFavorite,

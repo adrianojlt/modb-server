@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { apiClient } from '../api/client.js'
-import { getPlaybackSources } from '../api/playback.js'
 import Spinner from '../components/Spinner.jsx'
 import LibraryActions from '../components/user/LibraryActions.jsx'
 import LibraryTabs from '../components/user/LibraryTabs.jsx'
@@ -11,17 +10,13 @@ import SourceSelect from '../components/user/SourceSelect.jsx'
 import TitleGrid from '../components/user/TitleGrid.jsx'
 import { useFocusFallback } from '../hooks/useFocusFallback.js'
 import { useLibrary } from '../hooks/useLibrary.js'
+import { usePlaybackSources } from '../hooks/usePlaybackSources.js'
 import {
   FAVORITES_PATH,
   findActiveEntry,
   getLibraryEntries,
   getListPath,
 } from '../utils/libraryEntries.js'
-import {
-  FALLBACK_PLAYBACK_SOURCES,
-  getStoredPlaybackSource,
-  saveStoredPlaybackSource,
-} from '../utils/playback.js'
 
 function getTabs(favorites, lists, watched) {
   const fixedTabs = {
@@ -51,42 +46,14 @@ export default function LibraryPage() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const library = useLibrary()
+  const playback = usePlaybackSources()
   const focusProps = useFocusFallback(headingRef)
 
   const [refreshTick, setRefreshTick] = useState(0)
   const [watched, setWatched] = useState(null)
   const [loadFailed, setLoadFailed] = useState(false)
-  const [playbackSources, setPlaybackSources] = useState(FALLBACK_PLAYBACK_SOURCES)
-  const [configuredSource, setConfiguredSource] = useState('vidsrc')
-  const [storedSource, setStoredSource] = useState(() => getStoredPlaybackSource())
-  const [sourcesLoaded, setSourcesLoaded] = useState(false)
 
   const { favorites, lists, loadFavorites, loadLists } = library
-
-  useEffect(() => {
-    const controller = new AbortController()
-    const { signal } = controller
-
-    getPlaybackSources({ signal })
-      .then((response) => {
-        if (signal.aborted || !response) {
-          return
-        }
-
-        if (Array.isArray(response.sources) && response.sources.length > 0) {
-          setPlaybackSources(response.sources)
-        }
-        setConfiguredSource(response.source || 'vidsrc')
-        setSourcesLoaded(true)
-      })
-      .catch(() => {
-        if (!signal.aborted) {
-          setSourcesLoaded(true)
-        }
-      })
-
-    return () => controller.abort()
-  }, [])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -109,21 +76,6 @@ export default function LibraryPage() {
   const tabs = favorites && lists && watched ? getTabs(favorites, lists, watched) : null
   const activeTab = tabs && findActiveEntry(tabs, searchParams)
   const heading = activeTab && !loadFailed ? activeTab.label : 'Biblioteca'
-  const selectedSource = playbackSources.some((source) => source.key === storedSource)
-    ? storedSource
-    : playbackSources.some((source) => source.key === configuredSource)
-      ? configuredSource
-      : (playbackSources[0]?.key ?? 'vidsrc')
-  const playbackOverride = storedSource
-    ? storedSource
-    : sourcesLoaded && selectedSource !== configuredSource
-      ? selectedSource
-      : null
-
-  const changeSource = (key) => {
-    setStoredSource(key)
-    saveStoredPlaybackSource(key)
-  }
 
   return (
     <div className="space-y-6" {...focusProps}>
@@ -140,9 +92,9 @@ export default function LibraryPage() {
         </div>
         <div className="w-40 shrink-0">
           <SourceSelect
-            value={selectedSource}
-            sources={playbackSources}
-            onChange={changeSource}
+            value={playback.playbackSource}
+            sources={playback.playbackSources}
+            onChange={playback.onPlaybackSourceChange}
           />
         </div>
       </div>
@@ -236,10 +188,7 @@ export default function LibraryPage() {
       <LibraryActions
         library={library}
         fallbackRef={headingRef}
-        playbackSources={playbackSources}
-        playbackSource={selectedSource}
-        playbackOverride={playbackOverride}
-        onPlaybackSourceChange={changeSource}
+        {...playback}
         onListSaved={(name) => {
           // The old name of a list leaves the history with it.
           navigate(getListPath(name), { replace: library.nameRequest?.name !== undefined })

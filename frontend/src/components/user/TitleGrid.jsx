@@ -2,6 +2,11 @@ import PersonCard from './PersonCard.jsx'
 import TitleCard from './TitleCard.jsx'
 import { getTitleKey } from '../../utils/titles.js'
 
+/** A title stored by the app can lack the type. It then plays as a movie. */
+function isPlayable(item) {
+  return Boolean(item.id) || item.type === 'movie' || item.type === 'series'
+}
+
 /**
  * Posters of titles, each with its star, its button "Listas" and, when the grid gets `onPlay`, its button "Ver".
  * A person of the search has none.
@@ -21,7 +26,7 @@ export default function TitleGrid({ items, library, CardComponent = TitleCard, o
             playing={library.isPlaying?.(item) ?? false}
             onToggleFavorite={() => library.toggleFavorite(item)}
             onOpenLists={() => library.openLists(item)}
-            onPlay={onPlay ? () => onPlay(item) : undefined}
+            onPlay={onPlay && isPlayable(item) ? () => onPlay(item) : undefined}
           />
         ),
       )}

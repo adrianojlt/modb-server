@@ -2,7 +2,7 @@ import { formatTitleDetails, formatTitleName } from '../../utils/titles.js'
 import Poster from './Poster.jsx'
 
 const ACTION_CLASSES =
-  'inline-flex h-10 items-center justify-center rounded-lg border border-border bg-surface text-xs font-medium text-text transition-colors hover:border-border-strong aria-disabled:cursor-not-allowed aria-disabled:opacity-60 disabled:cursor-not-allowed disabled:opacity-60'
+  'inline-flex h-10 items-center justify-center rounded-lg border border-border bg-surface text-xs font-medium text-text transition-colors hover:border-border-strong aria-disabled:cursor-not-allowed aria-disabled:opacity-60'
 
 /** `cardRef`, `style`, `dragging` and `handleProps` are only for a card that can be moved. */
 export default function TitleCard({
@@ -37,8 +37,8 @@ export default function TitleCard({
         {onPlay && (
           <button
             type="button"
+            // Not `disabled`, which would take the focus away before the dialog can give it back.
             aria-disabled={playing}
-            disabled={playing}
             aria-label={`Ver: ${name}`}
             onClick={onPlay}
             className={`${ACTION_CLASSES} w-full cursor-pointer px-2`}
