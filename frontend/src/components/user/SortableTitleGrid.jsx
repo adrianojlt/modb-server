@@ -45,7 +45,7 @@ function getAnnouncements(items) {
 }
 
 /** A `TitleGrid` whose titles can be moved. `onOrder` gets the IDs of all of them, only when the order changes. */
-export default function SortableTitleGrid({ items, library, onOrder }) {
+export default function SortableTitleGrid({ items, library, onOrder, onPlay }) {
   const draggingRef = useRef(false)
   const sensors = useSensors(
     useSensor(PointerSensor),
@@ -92,7 +92,12 @@ export default function SortableTitleGrid({ items, library, onOrder }) {
       }}
     >
       <SortableContext items={ids} strategy={rectSortingStrategy} disabled={library.savingOrder}>
-        <TitleGrid items={items} library={library} CardComponent={SortableTitleCard} />
+        <TitleGrid
+          items={items}
+          library={library}
+          CardComponent={SortableTitleCard}
+          onPlay={onPlay}
+        />
       </SortableContext>
     </DndContext>
   )

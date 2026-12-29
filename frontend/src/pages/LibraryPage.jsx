@@ -155,7 +155,7 @@ export default function LibraryPage() {
               </Link>
             </div>
           ) : activeTab.id === 'watched' ? (
-            <TitleGrid items={activeTab.items} library={library} />
+            <TitleGrid items={activeTab.items} library={library} onPlay={library.playItem} />
           ) : (
             // The key ends a drag when the user goes to another list.
             <SortableTitleGrid
@@ -163,6 +163,7 @@ export default function LibraryPage() {
               items={library.getShownItems(activeTab)}
               library={library}
               onOrder={(ids) => library.saveOrder(activeTab, ids)}
+              onPlay={library.playItem}
             />
           )}
         </>

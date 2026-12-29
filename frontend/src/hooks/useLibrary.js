@@ -14,9 +14,18 @@ import {
   removeFromList,
   renameList,
 } from '../api/lists.js'
+import { getMoviePlayback, getSeriesPlayback } from '../api/playback.js'
 import { useLists } from '../context/ListsContext.jsx'
 import { FAVORITES_PATH } from '../utils/libraryEntries.js'
 import { cleanListName, getListNameError } from '../utils/listNames.js'
+import {
+  EPISODE_NOT_FOUND_MESSAGE,
+  MOVIE_NOT_FOUND_MESSAGE,
+  POPUP_BLOCKED_MESSAGE,
+  mapPlaybackError,
+  navigatePlaybackTab,
+  openPlaybackTab,
+} from '../utils/playback.js'
 import { getTitleKey, mapTitlesError, sortTitles } from '../utils/titles.js'
 
 const LIST_KEY = 'list'
@@ -56,6 +65,7 @@ function getNameError(error, name) {
  */
 export function useLibrary() {
   const savingRef = useRef(new Set())
+  const playingRef = useRef(new Set())
   const requestedItemRef = useRef(null)
 
   const { lists, setLists, loadLists } = useLists()
@@ -63,10 +73,12 @@ export function useLibrary() {
   // By search result, as only the titles of the library come with their IMDb ID.
   const [imdbIds, setImdbIds] = useState({})
   const [savingKeys, setSavingKeys] = useState(() => new Set())
+  const [playingKeys, setPlayingKeys] = useState(() => new Set())
   // { path, ids } of the entry of the library whose new order is being saved.
   const [pendingOrder, setPendingOrder] = useState(null)
 
   const [listsItem, setListsItem] = useState(null)
+  const [seriesItem, setSeriesItem] = useState(null)
   // { item } to create a list with a title, { name } to rename one, or {} to create an empty one.
   const [nameRequest, setNameRequest] = useState(null)
   const [deletingName, setDeletingName] = useState(null)
@@ -171,6 +183,87 @@ export function useLibrary() {
         setListsItem(item)
       }
     })
+
+  const setPlaying = (key, playing) => {
+    if (playing) {
+      playingRef.current.add(key)
+    } else {
+      playingRef.current.delete(key)
+    }
+    setPlayingKeys(new Set(playingRef.current))
+  }
+
+  const playMovie = async (item) => {
+    const key = getTitleKey(item)
+
+    if (playingRef.current.has(key)) {
+      return false
+    }
+
+    setErrorMessage('')
+    setAnnouncement('')
+
+    const tab = openPlaybackTab()
+    if (!tab) {
+      setErrorMessage(POPUP_BLOCKED_MESSAGE)
+      return false
+    }
+
+    setPlaying(key, true)
+    try {
+      const response = await getMoviePlayback(item.id)
+      navigatePlaybackTab(tab, response.url)
+      setAnnouncement(`A abrir o vídeo em ${response.sourceLabel}.`)
+      return true
+    } catch (error) {
+      tab.close()
+      setErrorMessage(mapPlaybackError(error, MOVIE_NOT_FOUND_MESSAGE))
+      return false
+    } finally {
+      setPlaying(key, false)
+    }
+  }
+
+  /** Opens the tab at once, as a click of the dialog. Answers the result, or null for a repeated click. */
+  const playEpisode = async (item, season, episode) => {
+    const key = getTitleKey(item)
+
+    if (playingRef.current.has(key)) {
+      return null
+    }
+
+    setErrorMessage('')
+    setAnnouncement('')
+
+    const tab = openPlaybackTab()
+    if (!tab) {
+      return { ok: false, errorMessage: POPUP_BLOCKED_MESSAGE }
+    }
+
+    setPlaying(key, true)
+    try {
+      const response = await getSeriesPlayback(item.id, season, episode)
+      navigatePlaybackTab(tab, response.url)
+      setAnnouncement(`A abrir o vídeo em ${response.sourceLabel}.`)
+      return { ok: true }
+    } catch (error) {
+      tab.close()
+      return { ok: false, errorMessage: mapPlaybackError(error, EPISODE_NOT_FOUND_MESSAGE) }
+    } finally {
+      setPlaying(key, false)
+    }
+  }
+
+  const playItem = (item) => {
+    if (item.type !== 'series') {
+      return playMovie(item)
+    }
+
+    setErrorMessage('')
+    setAnnouncement('')
+    setSeriesItem(item)
+    return true
+  }
 
   /** Whether the title is in one of the lists. */
   const isInList = (item, items) => hasTitle(items, getImdbId(item))
@@ -289,6 +382,7 @@ export function useLibrary() {
     favorites,
     lists,
     listsItem,
+    seriesItem,
     nameRequest,
     deletingName,
     errorMessage,
@@ -298,16 +392,20 @@ export function useLibrary() {
     loadFavorites,
     loadLists,
     isSaving: (item) => savingKeys.has(getTitleKey(item)),
+    isPlaying: (item) => playingKeys.has(getTitleKey(item)),
     isFavorite,
     isInList,
     toggleFavorite,
     openLists,
+    playItem,
+    playEpisode,
     setInList,
     getShownItems,
     saveOrder,
     saveName,
     confirmDelete,
     setListsItem,
+    setSeriesItem,
     setNameRequest,
     setDeletingName,
     clearError: () => setErrorMessage(''),
