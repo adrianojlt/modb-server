@@ -8,7 +8,7 @@ export default function DialogButton({ variant = 'secondary', type = 'button', .
   return (
     <button
       type={type}
-      className={`cursor-pointer rounded-xl border px-4 py-2.5 text-sm font-semibold transition-colors aria-disabled:cursor-not-allowed aria-disabled:opacity-60 ${VARIANT_CLASSES[variant]}`}
+      className={`cursor-pointer rounded-xl border px-4 py-2.5 text-sm font-semibold transition-colors aria-disabled:cursor-not-allowed aria-disabled:opacity-60 disabled:cursor-not-allowed disabled:opacity-60 ${VARIANT_CLASSES[variant]}`}
       {...props}
     />
   )

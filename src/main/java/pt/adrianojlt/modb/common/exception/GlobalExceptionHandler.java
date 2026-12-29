@@ -150,6 +150,13 @@ public class GlobalExceptionHandler {
         return buildError(HttpStatus.NOT_FOUND, ex.getMessage(), request);
     }
 
+    @ExceptionHandler(TitleNotFoundException.class)
+    public ResponseEntity<ErrorResponse> handleTitleNotFound(
+            TitleNotFoundException ex,
+            HttpServletRequest request) {
+        return buildError(HttpStatus.NOT_FOUND, ex.getMessage(), request);
+    }
+
     @ExceptionHandler(AuthSessionNotFoundException.class)
     public ResponseEntity<ErrorResponse> handleAuthSessionNotFound(
             AuthSessionNotFoundException ex,

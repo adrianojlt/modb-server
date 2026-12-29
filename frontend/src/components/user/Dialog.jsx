@@ -8,7 +8,7 @@ function keepFocusInside(event) {
   }
 
   const dialog = event.currentTarget
-  const controls = [...dialog.querySelectorAll('button, input')]
+  const controls = [...dialog.querySelectorAll('button, input, select')]
   const first = controls[0]
   const last = controls[controls.length - 1]
 

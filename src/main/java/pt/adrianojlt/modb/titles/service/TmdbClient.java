@@ -28,10 +28,15 @@ public class TmdbClient {
     private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(6);
     private static final Duration READ_TIMEOUT = Duration.ofSeconds(10);
     private static final String EXTERNAL_IDS_URI = "/{type}/{id}/external_ids?api_key={key}";
+    private static final String FIND_BY_IMDB_URI =
+            "/find/{imdbId}?api_key={key}&external_source=imdb_id&language=pt-PT";
     private static final String PERSON_URI =
             "/person/{id}?api_key={key}&language=pt-PT&append_to_response=combined_credits";
     private static final String SEARCH_URI =
             "/search/{type}?api_key={key}&query={query}&language=pt-PT&page={page}";
+    private static final String TV_SEASON_URI =
+            "/tv/{id}/season/{season}?api_key={key}&language=pt-PT";
+    private static final String TV_URI = "/tv/{id}?api_key={key}&language=pt-PT";
 
     private static final Logger log = LoggerFactory.getLogger(TmdbClient.class);
 
@@ -70,6 +75,21 @@ public class TmdbClient {
     /** The person with their combined credits. Empty when TMDB does not know the person. */
     public Optional<JsonNode> findPerson(long tmdbId) {
         return fetch(PERSON_URI, tmdbId, apiKey);
+    }
+
+    /** TMDB IDs found for an IMDb ID. Empty when TMDB does not know the IMDb ID. */
+    public Optional<JsonNode> findByImdbId(String imdbId) {
+        return fetch(FIND_BY_IMDB_URI, imdbId, apiKey);
+    }
+
+    /** The series with its seasons. Empty when TMDB does not know the series. */
+    public Optional<JsonNode> findTv(long tmdbId) {
+        return fetch(TV_URI, tmdbId, apiKey);
+    }
+
+    /** The season with its episodes. Empty when TMDB does not know the series or the season. */
+    public Optional<JsonNode> findTvSeason(long tmdbId, int seasonNumber) {
+        return fetch(TV_SEASON_URI, tmdbId, seasonNumber, apiKey);
     }
 
     /** Body of the answer, or empty when TMDB answers 404. */

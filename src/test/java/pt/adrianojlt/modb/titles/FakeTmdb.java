@@ -72,6 +72,10 @@ final class FakeTmdb {
         return requests.size();
     }
 
+    List<URI> requests() {
+        return List.copyOf(requests);
+    }
+
     /** Path of the only request received, without the base path. */
     String requestedPath() {
         return onlyRequest().getPath().substring(BASE_PATH.length());
