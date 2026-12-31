@@ -5,7 +5,7 @@ import java.util.Optional;
 
 public enum PlaybackSource {
     VIDSRC("vidsrc", "VidSrc", "https://vidsrc.sh", "/embed/movie", "/embed/tv"),
-    VIDCORE("vidcore", "VidCore", "https://framextv.fun", "/embed/movie", "/embed/tv"),
+    VIDCORE("vidcore", "VidCore", "https://framextv.app", "/embed/movie", "/embed/tv"),
     VIDLINK("vidlink", "VidLink", "https://vidlink.pro", "/movie", "/tv"),
     VIDNEXT("vidnext", "VidNext", "https://vidnext.pro", "/movie", "/tv"),
     VIDFAST("vidfast", "VidFast", "https://vidfast.vc", "/movie", "/tv");

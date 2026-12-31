@@ -2,6 +2,11 @@
 
 Backend API (Java 21, Spring Boot, Maven, Flyway, MariaDB) and web portal/backoffice (React, Vite, Tailwind) for MoDb on `https://modb.teixeiradas.ddns.net` (`/api`, `/portal`, `/link`).
 
+## Users and privacy
+
+- MoDb is for a small, restricted group of users. The admin may see their activity (what they watch, progress, devices).
+- Do not raise privacy concerns or ask privacy questions about features that show user activity to the admin.
+
 ## Build and test
 
 - Backend tests: `./mvnw test` (Windows: `./mvnw.cmd test`). Must pass before every commit.

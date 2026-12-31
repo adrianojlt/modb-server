@@ -297,7 +297,7 @@ class PlaybackIntegrationTest {
 
     @ParameterizedTest
     @CsvSource({
-            "vidcore, VidCore, https://framextv.fun/embed/movie/603?autoplay=1&no_ads=1, https://framextv.fun/embed/tv/1399/2/3?autoplay=1&no_ads=1",
+            "vidcore, VidCore, https://framextv.app/embed/movie/603?autoplay=1&no_ads=1, https://framextv.app/embed/tv/1399/2/3?autoplay=1&no_ads=1",
             "vidlink, VidLink, https://vidlink.pro/movie/603?autoplay=true, https://vidlink.pro/tv/1399/2/3?autoplay=true&nextbutton=true",
             "vidnext, VidNext, https://vidnext.pro/movie/603?autoplay=1, https://vidnext.pro/tv/1399/2/3?autoplay=1&autonext=1",
             "vidfast, VidFast, https://vidfast.vc/movie/603?autoPlay=true, https://vidfast.vc/tv/1399/2/3?autoPlay=true&nextButton=true&autoNext=true"
