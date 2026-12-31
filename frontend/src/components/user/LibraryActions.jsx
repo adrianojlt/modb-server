@@ -3,6 +3,7 @@ import EpisodeDialog from './EpisodeDialog.jsx'
 import ListNameDialog from './ListNameDialog.jsx'
 import ListsDialog from './ListsDialog.jsx'
 import MovieDialog from './MovieDialog.jsx'
+import RecommendDialog from './RecommendDialog.jsx'
 
 /** The messages and the dialogs of `useLibrary`. The error goes in the dialog that is open, if any. */
 export default function LibraryActions({
@@ -15,9 +16,22 @@ export default function LibraryActions({
   onListSaved,
   onListDeleted,
 }) {
-  const { listsItem, movieItem, seriesItem, nameRequest, deletingName, errorMessage } = library
+  const {
+    listsItem,
+    movieItem,
+    seriesItem,
+    recommendRequest,
+    nameRequest,
+    deletingName,
+    errorMessage,
+  } = library
   const dialogOpen = Boolean(
-    listsItem || movieItem || seriesItem || nameRequest || deletingName !== null,
+    listsItem ||
+      movieItem ||
+      seriesItem ||
+      recommendRequest ||
+      nameRequest ||
+      deletingName !== null,
   )
 
   const close = (setDialog) => () => {
@@ -89,6 +103,17 @@ export default function LibraryActions({
             library.clearError()
             library.setSeriesItem(null)
           }}
+        />
+      )}
+
+      {recommendRequest && (
+        <RecommendDialog
+          library={library}
+          item={recommendRequest.item}
+          users={recommendRequest.users}
+          errorMessage={errorMessage}
+          fallbackRef={fallbackRef}
+          onClose={close(library.setRecommendRequest)}
         />
       )}
 

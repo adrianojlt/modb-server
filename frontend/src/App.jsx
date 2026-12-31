@@ -9,6 +9,7 @@ import AdminDashboardPage from './pages/admin/AdminDashboardPage.jsx'
 import AdminEventsPage from './pages/admin/AdminEventsPage.jsx'
 import AdminInstallDetailPage from './pages/admin/AdminInstallDetailPage.jsx'
 import AdminInstallsPage from './pages/admin/AdminInstallsPage.jsx'
+import AdminRecommendationsPage from './pages/admin/AdminRecommendationsPage.jsx'
 import AdminUsersPage from './pages/admin/AdminUsersPage.jsx'
 import AuthCallbackPage from './pages/AuthCallbackPage.jsx'
 import AuthPage from './pages/AuthPage.jsx'
@@ -51,6 +52,7 @@ export default function App() {
               <Route path="installs" element={<AdminInstallsPage />} />
               <Route path="installs/:installId" element={<AdminInstallDetailPage />} />
               <Route path="users" element={<AdminUsersPage />} />
+              <Route path="recommendations" element={<AdminRecommendationsPage />} />
               <Route path="*" element={<Navigate to="/admin" replace />} />
             </Route>
           </Route>

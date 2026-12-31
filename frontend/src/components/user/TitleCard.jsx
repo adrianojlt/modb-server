@@ -12,6 +12,7 @@ export default function TitleCard({
   playing,
   onToggleFavorite,
   onOpenLists,
+  onRecommend,
   onPlay,
   cardRef,
   style,
@@ -102,6 +103,18 @@ export default function TitleCard({
             </button>
           )}
         </div>
+        {onRecommend && (
+          <button
+            type="button"
+            aria-haspopup="dialog"
+            aria-disabled={saving}
+            aria-label={`Recomendar: ${name}`}
+            onClick={onRecommend}
+            className={`${ACTION_CLASSES} w-full cursor-pointer px-2`}
+          >
+            Recomendar
+          </button>
+        )}
       </div>
     </li>
   )

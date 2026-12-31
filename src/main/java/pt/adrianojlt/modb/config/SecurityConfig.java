@@ -52,7 +52,11 @@ public class SecurityConfig {
     private static final String OAUTH2_CALLBACK_URI = "/api/login/oauth2/code/*";
     private static final String OAUTH2_CALLBACK_PATTERN = "/api/login/oauth2/code/**";
     // What the app needs, so it also works for an account that is still waiting for approval.
-    private static final String[] ANY_ACCOUNT_PATH_PATTERNS = {"/api/auth/**", "/api/sync/**"};
+    private static final String[] ANY_ACCOUNT_PATH_PATTERNS = {
+            "/api/auth/**",
+            "/api/sync/**",
+            "/api/recommendations/**"
+    };
     private static final String[] PUBLIC_POST_ENDPOINTS = {
             "/api/events",
             "/api/auth/register",

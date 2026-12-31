@@ -15,6 +15,7 @@ import {
   renameList,
 } from '../api/lists.js'
 import { getMoviePlayback, getSeriesPlayback } from '../api/playback.js'
+import { getRecipients, sendRecommendation } from '../api/recommendations.js'
 import { useLists } from '../context/ListsContext.jsx'
 import { FAVORITES_PATH } from '../utils/libraryEntries.js'
 import { cleanListName, getListNameError } from '../utils/listNames.js'
@@ -40,6 +41,10 @@ const PLAY_ERRORS = {
   missing: (title) => `"${title}" não pode ser reproduzido, porque não tem ID do IMDb.`,
   failed: (title) => `Não foi possível abrir "${title}".`,
 }
+const RECOMMEND_ERRORS = {
+  missing: (title) => `"${title}" não pode ser recomendado, porque não tem ID do IMDb.`,
+  failed: (title) => `Não foi possível recomendar "${title}".`,
+}
 
 function hasTitle(items, id) {
   return Boolean(id) && Boolean(items?.some((item) => item.id === id))
@@ -50,6 +55,18 @@ function getTitleError(error, item) {
   return error?.status === 400
     ? `"${item.title}" só pode ser alterado na aplicação.`
     : `Não foi possível alterar "${item.title}". Tenta novamente.`
+}
+
+function getRecommendError(error, item) {
+  switch (error?.status) {
+    // The app can store a title that the server does not accept here.
+    case 400:
+      return `"${item.title}" não pode ser recomendado.`
+    case 404:
+      return 'Um dos utilizadores escolhidos já não existe.'
+    default:
+      return `Não foi possível recomendar "${item.title}". Tenta novamente.`
+  }
 }
 
 function getMissingListError(name) {
@@ -91,6 +108,8 @@ export function useLibrary() {
   const [listsItem, setListsItem] = useState(null)
   const [movieItem, setMovieItem] = useState(null)
   const [seriesItem, setSeriesItem] = useState(null)
+  // { item, users } of the title being recommended.
+  const [recommendRequest, setRecommendRequest] = useState(null)
   // { item } to create a list with a title, { name } to rename one, or {} to create an empty one.
   const [nameRequest, setNameRequest] = useState(null)
   const [deletingName, setDeletingName] = useState(null)
@@ -192,6 +211,43 @@ export function useLibrary() {
       // Another title can have been asked for while this one was loading.
       if (dialogRequestRef.current === request) {
         setListsItem(item)
+      }
+    })
+
+  /** Only for admins, as the server refuses the others. */
+  const openRecommend = (item) =>
+    run(getTitleKey(item), async () => {
+      const request = {}
+      dialogRequestRef.current = request
+
+      if (!(await findImdbId(item, RECOMMEND_ERRORS))) {
+        return
+      }
+
+      try {
+        const users = await getRecipients()
+        if (dialogRequestRef.current === request) {
+          setRecommendRequest({ item, users })
+        }
+      } catch {
+        setErrorMessage('Não foi possível carregar os utilizadores. Tenta novamente.')
+      }
+    })
+
+  /** Closes the dialog once the title is sent. After a failure it stays open. */
+  const recommend = (item, userIds, message) =>
+    run(getTitleKey(item), async () => {
+      try {
+        await sendRecommendation(getImdbId(item), item, userIds, message)
+        setAnnouncement(
+          userIds.length === 1
+            ? `${item.title} foi recomendado a 1 utilizador.`
+            : `${item.title} foi recomendado a ${userIds.length} utilizadores.`,
+        )
+        // The user can have opened the dialog of another title meanwhile.
+        setRecommendRequest((current) => (current?.item === item ? null : current))
+      } catch (error) {
+        setErrorMessage(getRecommendError(error, item))
       }
     })
 
@@ -395,6 +451,7 @@ export function useLibrary() {
     listsItem,
     movieItem,
     seriesItem,
+    recommendRequest,
     nameRequest,
     deletingName,
     errorMessage,
@@ -410,6 +467,8 @@ export function useLibrary() {
     isInList,
     toggleFavorite,
     openLists,
+    openRecommend,
+    recommend,
     playItem,
     playMovie,
     playEpisode,
@@ -421,6 +480,7 @@ export function useLibrary() {
     setListsItem,
     setMovieItem,
     setSeriesItem,
+    setRecommendRequest,
     setNameRequest,
     setDeletingName,
     clearError: () => setErrorMessage(''),

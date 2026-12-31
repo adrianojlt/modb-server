@@ -64,6 +64,22 @@ const NAV_ITEMS = [
     ),
   },
   {
+    to: '/admin/recommendations',
+    label: 'Recomendações',
+    end: false,
+    icon: (
+      <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path
+          d="M21 3L10 14M21 3l-7 18-4-7-7-4 18-7Z"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+    ),
+  },
+  {
     to: '/',
     label: 'A minha área',
     end: true,
